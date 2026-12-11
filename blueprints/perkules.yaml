@@ -1,0 +1,36 @@
+version: 1
+hub:
+  slug: perkules-hub
+  name: Community Perks Hub
+  co_brand_line: Powered by Perkules on Cloudflare Free Edge
+  stale_after_days: 30
+
+buckets:
+  - id: incorporated
+    label: Incorporated startups
+    requires_membership: false
+  - id: funded_or_partner
+    label: Funded or partner programs
+    requires_membership: false
+  - id: sponsor_exclusive
+    label: Exclusive community & sponsor perks
+    requires_membership: true
+
+member_gating:
+  modes: [open, email_domain, passcode]
+  default_mode: email_domain
+  never_expose_redemption_codes_in_mcp: true
+
+savings_vault_tiers:
+  - id: scout
+    name: Perk Scout
+    min_usd: 0
+  - id: builder
+    name: Stack Builder
+    min_usd: 5000
+  - id: powerhouse
+    name: Credit Powerhouse
+    min_usd: 25000
+  - id: titan
+    name: Treasury Titan
+    min_usd: 100000

@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "perkules",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "perkules-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "perkules-media"
+    }
+  ],
+  // Non-secret runtime config only.
+  // Provision secrets via `wrangler secret put`:
+  //   SYNC_WEBHOOK_SECRET
+  //   MEMBER_PASSCODE_HMAC_KEY
+  "vars": {
+    "COMMUNITY_NAME": "Colorado Startups",
+    "SITE_URL": "https://perks.example.org",
+    "MEMBER_GATE_MODE": "email_domain",
+    "ALLOWED_MEMBER_DOMAINS": "",
+    "MCP_PROTOCOL_VERSION": "2025-06-18"
+  }
+}

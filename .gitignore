@@ -1,0 +1,14 @@
+# Dependencies and build artifacts
+node_modules/
+dist/
+coverage/
+
+# Local Wrangler and environment secrets
+.wrangler/
+.dev.vars
+.env
+.env.*
+
+# OS and editor artifacts
+.DS_Store
+*.log
