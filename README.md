@@ -3,6 +3,9 @@
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-005DE0.svg)](LICENSE)
 [![Cloudflare Free Edge](https://img.shields.io/badge/Stack-GitHub%20%2B%20Cloudflare%20%2B%20MCP-001970.svg)](worker/wrangler.jsonc)
 
+| Surface | [Perkules Wiki](https://github.com/Colorado-Startups/perkules/wiki) · [Project #32](https://github.com/orgs/Colorado-Startups/projects/32) · [Issues](https://github.com/Colorado-Startups/perkules/issues) · [Colorado Perks Live](https://coloradostartups.org/perks/) · [Perks Maintainer Seat](https://coloradostartups.org/get-involved/apply/?role=perks-maintainer) |
+| --- | --- |
+
 Open-source gamified startup and community perks hub running 100% inside **three ecosystems** (`GitHub + Cloudflare Free Edge + AI Desktop MCP`). Built for communities, accelerators, coworking spaces, and B2B SaaS partner portals to stand up a branded, trap-checked perks directory in minutes with zero external servers.
 
 > **Colorado Startups note:** **Perkus** remains Colorado Startups' own Perks Keeper serving the live public catalog at [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) and [`/mcp/perkus`](https://coloradostartups.org/mcp/perkus), backed by [`Colorado-Startups/startup-credits`](https://github.com/Colorado-Startups/startup-credits). **Perkules** (`Perk` + `Hercules`) packages that pattern into a standalone, self-hostable perks hub for any community or company.
@@ -10,6 +13,7 @@ Open-source gamified startup and community perks hub running 100% inside **three
 ## Architecture
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#EBF5FE","primaryTextColor":"#001970","primaryBorderColor":"#001970","lineColor":"#001970","textColor":"#001970"}}}%%
 flowchart LR
   BP["1. blueprints/perkules.yaml<br/>+ Sponsor Perks PRs"] --> W["2. Cloudflare Worker (Perkules SSR + API + /mcp)"]
   SC["startup-credits Catalog Sync<br/>(HMAC-SHA256 Webhook)"] --> W
