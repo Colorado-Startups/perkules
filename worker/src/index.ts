@@ -12,7 +12,12 @@ import {
 } from './domain.ts';
 import { getHubConfig, getPerk, listPerks, upsertHubConfig, upsertPerk, type WorkerEnv } from './db.ts';
 import { renderHomePage, renderPerkDetailPage } from './html.ts';
-import { buildMcpCard, handleMcpPost } from './mcp.ts';
+import {
+  MCP_CORS_HEADERS,
+  buildMcpCard,
+  buildOAuthProtectedResourceResponse,
+  handleMcpPost,
+} from './mcp.ts';
 
 export * from './domain.ts';
 export * from './db.ts';
@@ -188,9 +193,25 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
     });
   }
 
+  if (
+    request.method === 'GET' &&
+    (url.pathname === '/.well-known/oauth-protected-resource' ||
+      url.pathname === '/.well-known/oauth-protected-resource/mcp')
+  ) {
+    return buildOAuthProtectedResourceResponse(env, hubConfig, request.url);
+  }
+
   if (url.pathname === '/mcp') {
-    if (request.method === 'GET') return jsonResponse(buildMcpCard(env, hubConfig));
-    if (request.method === 'POST') return handleMcpPost(request, env);
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: MCP_CORS_HEADERS });
+    }
+    if (request.method === 'GET') {
+      return new Response(JSON.stringify(buildMcpCard(env, hubConfig, request.url)), {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...MCP_CORS_HEADERS },
+      });
+    }
+    if (request.method === 'POST') return handleMcpPost(request, env, hubConfig);
     return jsonResponse({ error: 'method_not_allowed' }, 405);
   }
 

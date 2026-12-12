@@ -1,0 +1,20 @@
+{
+  "name": "perkules",
+  "displayName": "Perkules",
+  "version": "0.2.0",
+  "description": "Open-source topic-first perks hub and dual-spec read-only MCP server.",
+  "author": {
+    "name": "Colorado Startups",
+    "url": "https://github.com/Colorado-Startups/perkules"
+  },
+  "homepage": "https://github.com/Colorado-Startups/perkules",
+  "repository": "https://github.com/Colorado-Startups/perkules",
+  "license": "Apache-2.0",
+  "keywords": [
+    "perkules",
+    "perks",
+    "topic-hub",
+    "mcp",
+    "cloudflare-d1"
+  ]
+}

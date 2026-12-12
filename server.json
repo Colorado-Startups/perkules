@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Colorado-Startups/perkules",
+  "title": "Perkules: Community & Topic Perks Hub",
+  "description": "Open-source AI perks hub MCP server for comparing verified perks and checking traps.",
+  "version": "0.2.0",
+  "repository": {
+    "url": "https://github.com/Colorado-Startups/perkules",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://perkules.coloradostartups.workers.dev/mcp"
+    }
+  ]
+}

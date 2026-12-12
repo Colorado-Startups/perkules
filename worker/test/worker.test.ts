@@ -15,6 +15,7 @@ import {
   verifyHmacSha256,
 } from '../src/index.ts';
 import type { D1DatabaseLike, D1PreparedStatementLike, WorkerEnv } from '../src/db.ts';
+import { isBlockedPrcOrDisallowedHost } from '../../mcp/surfaces.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = resolve(HERE, '../migrations');
@@ -263,9 +264,101 @@ test('public SSR, JSON API, and /mcp never expose exclusive redemption codes', a
 
   const mcpCard = await handleRequest(new Request('https://perks.example.org/mcp'), env);
   assert.equal(mcpCard.status, 200);
-  const mcpCardJson = (await mcpCard.json()) as { service: string; privacy: { member_redemption_codes_exposed: boolean } };
+  const mcpCardJson = (await mcpCard.json()) as {
+    service: string;
+    registry_namespace: string;
+    allowed_ai_clients: string[];
+    privacy: { member_redemption_codes_exposed: boolean };
+  };
   assert.equal(mcpCardJson.service, 'perkules');
+  assert.equal(mcpCardJson.registry_namespace, 'io.github.Colorado-Startups/perkules');
+  assert.ok(mcpCardJson.allowed_ai_clients.length >= 13);
   assert.equal(mcpCardJson.privacy.member_redemption_codes_exposed, false);
+
+  const prmRes = await handleRequest(new Request('https://perks.example.org/.well-known/oauth-protected-resource'), env);
+  assert.equal(prmRes.status, 200);
+  const prmJson = (await prmRes.json()) as {
+    resource: string;
+    authorization_servers?: string[];
+    bearer_methods_supported?: string[];
+    scopes_supported?: string[];
+  };
+  assert.equal(prmJson.resource, 'https://perks.example.org/mcp');
+  assert.equal(prmJson.authorization_servers, undefined);
+  assert.equal(prmJson.bearer_methods_supported, undefined);
+  assert.equal(prmJson.scopes_supported, undefined);
+
+  const discoverRes = await handleRequest(
+    new Request('https://perks.example.org/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-mcp-header': 'region=colorado, authorization=should-not-forward',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'disc-1',
+        method: 'server/discover',
+      }),
+    }),
+    env
+  );
+  assert.equal(discoverRes.status, 200);
+  assert.equal(discoverRes.headers.get('MCP-Protocol-Version'), '2026-07-28');
+  assert.equal(discoverRes.headers.get('Mcp-Param-region'), 'colorado');
+  assert.equal(discoverRes.headers.get('Mcp-Param-authorization'), null);
+  const discoverJson = (await discoverRes.json()) as {
+    result: {
+      protocolVersion: string;
+      _meta: Record<string, unknown>;
+      tools: { name: string; title: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean } }[];
+    };
+  };
+  assert.equal(discoverJson.result.protocolVersion, '2026-07-28');
+  assert.equal(discoverJson.result._meta['io.modelcontextprotocol/protocolVersion'], '2026-07-28');
+  assert.equal(discoverJson.result.tools.length, 5);
+  for (const t of discoverJson.result.tools) {
+    assert.ok(t.title.length > 0);
+    assert.equal(t.annotations.readOnlyHint, true);
+    assert.equal(t.annotations.destructiveHint, false);
+    assert.equal(t.annotations.idempotentHint, true);
+  }
+
+  const initRes = await handleRequest(
+    new Request('https://perks.example.org/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'init-1',
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18' },
+      }),
+    }),
+    env
+  );
+  assert.equal(initRes.status, 200);
+  assert.equal(initRes.headers.get('MCP-Protocol-Version'), '2025-06-18');
+  const initJson = (await initRes.json()) as { result: { protocolVersion: string } };
+  assert.equal(initJson.result.protocolVersion, '2025-06-18');
+
+  const compareCall = await handleRequest(
+    new Request('https://perks.example.org/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'cmp-1',
+        method: 'tools/call',
+        params: { name: 'compare_perks', arguments: { ids: ['oss-ci-grant', 'local-perk'] } },
+      }),
+    }),
+    env
+  );
+  assert.equal(compareCall.status, 200);
+  const compareText = await compareCall.text();
+  assert.ok(compareText.includes('OSS CI Runners Grant'));
+  assert.ok(!compareText.includes('EXAMPLE-MEMBER-CODE'));
 
   const mcpCall = await handleRequest(
     new Request('https://perks.example.org/mcp', {
@@ -397,4 +490,66 @@ test('SYNC webhook upsert preserves existing perk_claims and redemption_code whe
     c: number;
   };
   assert.equal(claimCount.c, 1);
+});
+
+test('S3a hardening: reserved sanitized headers, safe host fallback, -32022 negotiation, CORS, IP blocks, and server.json limit', async () => {
+  const { sqlite, db } = createSqliteD1();
+  seedFixturePerks(sqlite);
+  const env = { ...makeEnv(db), SITE_URL: '' };
+
+  assert.equal(isBlockedPrcOrDisallowedHost('224.0.0.1'), true);
+  assert.equal(isBlockedPrcOrDisallowedHost('240.0.0.1'), true);
+  assert.equal(isBlockedPrcOrDisallowedHost('198.18.0.1'), true);
+  assert.equal(isBlockedPrcOrDisallowedHost('198.19.255.254'), true);
+  assert.equal(isBlockedPrcOrDisallowedHost('1.1.1.1'), false);
+
+  const serverManifest = JSON.parse(readFileSync(resolve(HERE, '../../server.json'), 'utf8')) as { description: string };
+  assert.ok(serverManifest.description.length <= 100);
+
+  const evilCard = await handleRequest(new Request('https://evil.cn/mcp'), env);
+  assert.equal(evilCard.status, 200);
+  const evilCardJson = (await evilCard.json()) as { mcp_endpoint: string };
+  assert.equal(evilCardJson.mcp_endpoint, 'https://perkules.coloradostartups.workers.dev/mcp');
+
+  const evilPrm = await handleRequest(new Request('https://127.0.0.1/.well-known/oauth-protected-resource'), env);
+  assert.equal(evilPrm.status, 200);
+  const evilPrmJson = (await evilPrm.json()) as { resource: string };
+  assert.equal(evilPrmJson.resource, 'https://perkules.coloradostartups.workers.dev/mcp');
+
+  const bypassDiscover = await handleRequest(
+    new Request('https://perks.example.org/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'mcp-param-authorization': 'bypass-direct',
+        'x-mcp-header': 'authoriz.ation=bypass-dot, topic=dev\\r\\n',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 'sec-1', method: 'server/discover' }),
+    }),
+    env
+  );
+  assert.equal(bypassDiscover.status, 200);
+  assert.equal(bypassDiscover.headers.get('Mcp-Param-authorization'), null);
+  const allowHeaders = bypassDiscover.headers.get('Access-Control-Allow-Headers') ?? '';
+  assert.ok(allowHeaders.includes('Mcp-Method'));
+  assert.ok(allowHeaders.includes('Mcp-Name'));
+
+  const badVer = await handleRequest(
+    new Request('https://perks.example.org/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'MCP-Protocol-Version': '1999-01-01',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 'ver-1', method: 'server/discover' }),
+    }),
+    env
+  );
+  assert.equal(badVer.status, 400);
+  const badVerJson = (await badVer.json()) as {
+    error: { code: number; data: { requested: string; supported: string[] } };
+  };
+  assert.equal(badVerJson.error.code, -32022);
+  assert.equal(badVerJson.error.data.requested, '1999-01-01');
+  assert.ok(badVerJson.error.data.supported.includes('2026-07-28'));
 });
