@@ -1,0 +1,18 @@
+app-id: org.coloradostartups.Perkules
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+command: perkules
+finish-args:
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+modules:
+  - name: perkules
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 perkules /app/bin/perkules
+    sources:
+      - type: file
+        path: ../../desktop/src-tauri/target/release/perkules
