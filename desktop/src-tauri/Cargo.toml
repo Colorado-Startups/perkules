@@ -1,6 +1,6 @@
 [package]
 name = "perkules"
-version = "0.2.0"
+version = "1.0.0"
 description = "Perkules open-source topic-first perks hub setup app for GitHub, $0 Cloudflare Workers + D1, and 13+ AI Desktops."
 authors = ["Colorado Startups"]
 license = "Apache-2.0"
