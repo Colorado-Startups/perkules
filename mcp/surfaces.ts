@@ -382,6 +382,8 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
           },
         }),
       };
+    default:
+      throw new Error(`Unsupported AI desktop surface: ${String(surface)}`);
   }
 }
 

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   AI_SURFACE_IDS,
+  type AiSurfaceId,
   buildAllSurfaceConfigs,
+  buildSurfaceConfig,
   isBlockedPrcOrDisallowedHost,
   isDisallowedAiClientName,
   validateSafeMcpEndpoint,
@@ -82,4 +84,62 @@ test('OSS setup-server validates discovered perks fail-closed without store side
   assert.equal(bad.result.structuredContent.valid, false);
   assert.ok(bad.result.structuredContent.errors.some((e) => e.includes('applyUrl')));
   assert.ok(bad.result.structuredContent.errors.some((e) => e.includes('forbidden')));
+
+  assert.throws(() => buildSurfaceConfig('bard' as AiSurfaceId), /Unsupported AI desktop surface/);
+
+  const badSurface = handleSetupMessage({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'export_client_bundles', arguments: { endpointUrl: 'https://perks.example.org/mcp', surface: 'bard' } },
+  }) as { error: { code: number } };
+  assert.equal(badSurface.error.code, -32602);
+
+  const emptySurface = handleSetupMessage({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'tools/call',
+    params: { name: 'export_client_bundles', arguments: { endpointUrl: 'https://perks.example.org/mcp', surface: '' } },
+  }) as { error: { code: number } };
+  assert.equal(emptySurface.error.code, -32602);
+
+  const goodBlueprint = handleSetupMessage({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'tools/call',
+    params: {
+      name: 'init_topic_blueprint',
+      arguments: {
+        slug: 'oss-hub',
+        hubName: 'OSS Hub',
+        topic: 'CI runners',
+        buckets: [{ id: 'oss', label: 'Open Source', requires_membership: false }],
+      },
+    },
+  }) as { result: { structuredContent: { savings_vault_tiers: Array<{ id: string }> } } };
+  assert.equal(goodBlueprint.result.structuredContent.savings_vault_tiers.length, 4);
+
+  const badBucket = handleSetupMessage({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'tools/call',
+    params: {
+      name: 'init_topic_blueprint',
+      arguments: {
+        slug: 'oss-hub',
+        hubName: 'OSS Hub',
+        topic: 'CI runners',
+        buckets: [{ id: 'oss', label: 'Open Source' }],
+      },
+    },
+  }) as { error: { code: number } };
+  assert.equal(badBucket.error.code, -32602);
+
+  const badDb = handleSetupMessage({
+    jsonrpc: '2.0',
+    id: 6,
+    method: 'tools/call',
+    params: { name: 'prepare_d1_sync_plan', arguments: { databaseName: 'Invalid DB' } },
+  }) as { error: { code: number } };
+  assert.equal(badDb.error.code, -32602);
 });

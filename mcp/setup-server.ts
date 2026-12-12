@@ -30,8 +30,13 @@ export const SETUP_TOOLS = [
           type: 'array',
           items: {
             type: 'object',
-            required: ['id', 'label'],
-            properties: { id: { type: 'string' }, label: { type: 'string' } },
+            required: ['id', 'label', 'requires_membership'],
+            additionalProperties: false,
+            properties: {
+              id: { type: 'string' },
+              label: { type: 'string' },
+              requires_membership: { type: 'boolean' },
+            },
           },
         },
         categories: {
@@ -39,6 +44,7 @@ export const SETUP_TOOLS = [
           items: {
             type: 'object',
             required: ['id', 'label'],
+            additionalProperties: false,
             properties: { id: { type: 'string' }, label: { type: 'string' } },
           },
         },
@@ -136,9 +142,57 @@ export function handleSetupMessage(raw: unknown): Record<string, unknown> | null
       if (!SLUG_RE.test(slug) || !hubName || !topic) {
         return { jsonrpc: '2.0', id, error: { code: -32602, message: 'valid lowercase slug, hubName, and topic are required' } };
       }
+      if (args.vaultMode !== undefined && args.vaultMode !== 'dollar' && args.vaultMode !== 'count') {
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: "vaultMode must be 'dollar' or 'count'" } };
+      }
       const vaultMode = args.vaultMode === 'count' ? 'count' : 'dollar';
-      const buckets = Array.isArray(args.buckets) ? args.buckets : [];
-      const categories = Array.isArray(args.categories) ? args.categories : [];
+
+      const buckets: Array<{ id: string; label: string; requires_membership: boolean }> = [];
+      if (args.buckets !== undefined) {
+        if (!Array.isArray(args.buckets)) {
+          return { jsonrpc: '2.0', id, error: { code: -32602, message: 'buckets must be an array' } };
+        }
+        for (const item of args.buckets) {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            return { jsonrpc: '2.0', id, error: { code: -32602, message: 'each bucket must be an object' } };
+          }
+          const b = item as Record<string, unknown>;
+          const bid = typeof b.id === 'string' ? b.id.trim() : '';
+          const label = typeof b.label === 'string' ? b.label.trim() : '';
+          if (!SLUG_RE.test(bid) || !label || typeof b.requires_membership !== 'boolean') {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: 'each bucket requires valid slug id, non-empty label, and boolean requires_membership' },
+            };
+          }
+          buckets.push({ id: bid, label, requires_membership: b.requires_membership });
+        }
+      }
+
+      const categories: Array<{ id: string; label: string }> = [];
+      if (args.categories !== undefined) {
+        if (!Array.isArray(args.categories)) {
+          return { jsonrpc: '2.0', id, error: { code: -32602, message: 'categories must be an array' } };
+        }
+        for (const item of args.categories) {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            return { jsonrpc: '2.0', id, error: { code: -32602, message: 'each category must be an object' } };
+          }
+          const c = item as Record<string, unknown>;
+          const cid = typeof c.id === 'string' ? c.id.trim() : '';
+          const label = typeof c.label === 'string' ? c.label.trim() : '';
+          if (!SLUG_RE.test(cid) || !label) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: 'each category requires valid slug id and non-empty label' },
+            };
+          }
+          categories.push({ id: cid, label });
+        }
+      }
+
       const blueprint = {
         version: 1,
         hub: {
@@ -156,6 +210,12 @@ export function handleSetupMessage(raw: unknown): Record<string, unknown> | null
           default_mode: 'email_domain',
           never_expose_redemption_codes_in_mcp: true,
         },
+        savings_vault_tiers: [
+          { id: 'scout', name: 'Perk Scout', min_usd: 0, min_count: 0 },
+          { id: 'builder', name: 'Stack Builder', min_usd: 5000, min_count: 5 },
+          { id: 'powerhouse', name: 'Credit Powerhouse', min_usd: 25000, min_count: 10 },
+          { id: 'titan', name: 'Treasury Titan', min_usd: 100000, min_count: 20 },
+        ],
       };
       return {
         jsonrpc: '2.0',
@@ -185,8 +245,19 @@ export function handleSetupMessage(raw: unknown): Record<string, unknown> | null
       try {
         const endpointUrl = typeof args.endpointUrl === 'string' ? args.endpointUrl : '';
         const serverName = typeof args.serverName === 'string' ? args.serverName : 'perkules';
-        const packages = args.surface
-          ? [buildSurfaceConfig(args.surface as AiSurfaceId, { endpointUrl, serverName })]
+        let singleSurface: AiSurfaceId | undefined;
+        if ('surface' in args && args.surface !== undefined) {
+          if (typeof args.surface !== 'string' || !(AI_SURFACE_IDS as readonly string[]).includes(args.surface)) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `Unsupported AI desktop surface: ${String(args.surface)}` },
+            };
+          }
+          singleSurface = args.surface as AiSurfaceId;
+        }
+        const packages = singleSurface
+          ? [buildSurfaceConfig(singleSurface, { endpointUrl, serverName })]
           : buildAllSurfaceConfigs({ endpointUrl, serverName });
         const payload = { count: packages.length, packages };
         return {
@@ -207,7 +278,14 @@ export function handleSetupMessage(raw: unknown): Record<string, unknown> | null
     }
 
     if (name === 'prepare_d1_sync_plan') {
-      const dbName = typeof args.databaseName === 'string' && SLUG_RE.test(args.databaseName) ? args.databaseName : 'perkules-db';
+      const dbName = typeof args.databaseName === 'string' ? args.databaseName.trim() : '';
+      if (!SLUG_RE.test(dbName)) {
+        return {
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32602, message: 'valid lowercase databaseName matching ^[a-z0-9][a-z0-9_-]*$ is required' },
+        };
+      }
       const plan = {
         cardlessFreeTier: true,
         steps: [
