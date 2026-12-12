@@ -25,7 +25,9 @@ jobs:
         node scripts/discover_verify.ts --self-test
         node scripts/freshness.ts --self-test
         node scripts/sync_d1.ts --self-test
-        node --test worker/test/*.test.ts scripts/test/*.test.ts
+        node mcp/setup-server.ts --self-test
+        node scripts/build-mcp-bundles.ts --self-test
+        node --test worker/test/*.test.ts scripts/test/*.test.ts mcp/test/*.test.ts
       standard: |
         node tools/checks.ts --self-test
         node tools/checks.ts
@@ -33,5 +35,7 @@ jobs:
         node scripts/discover_verify.ts --self-test
         node scripts/freshness.ts --self-test
         node scripts/sync_d1.ts --self-test
-        node --test worker/test/*.test.ts scripts/test/*.test.ts
+        node mcp/setup-server.ts --self-test
+        node scripts/build-mcp-bundles.ts --self-test
+        node --test worker/test/*.test.ts scripts/test/*.test.ts mcp/test/*.test.ts
         bash tools/secret_scan.sh
