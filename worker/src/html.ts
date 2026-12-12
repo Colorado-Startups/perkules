@@ -85,6 +85,11 @@ header.hero p {
   font-size: 1.5rem;
   color: var(--navy);
 }
+.card h2 {
+  margin: 10px 0 6px;
+  font-size: 1.2rem;
+  color: var(--navy);
+}
 .hud {
   background: var(--surface-alt);
   border: 1px solid var(--border);
@@ -197,7 +202,7 @@ export function renderHomePage(options: {
             <article class="card" data-perk="${esc(p.id)}">
               <span class="badge">${esc(p.bucket)}</span>
               <span class="badge">${esc(p.category)}</span>
-              <h3>${esc(p.program)}</h3>
+              <h2>${esc(p.program)}</h2>
               <p class="meta">${esc(p.provider)} · <strong>${esc(capLabel)}</strong> · Checked ${esc(p.checkedAt)}</p>
               <p>${esc(p.summary)}</p>
               <ul class="traps">${traps}</ul>
@@ -208,7 +213,7 @@ export function renderHomePage(options: {
             </article>`;
         })
         .join('\n')
-    : `<div class="card"><h3>No perks published yet</h3><p class="meta">Pair your AI Desktop with <code>mcp/setup-server.ts</code> to discover and sync verified first-party offers for your topic.</p></div>`;
+    : `<div class="card"><h2>No perks published yet</h2><p class="meta">Pair your AI Desktop with <code>mcp/setup-server.ts</code> to discover and sync verified first-party offers for your topic.</p></div>`;
 
   const valueKpi = options.vaultMode === 'count'
     ? `<div class="kpi"><span class="meta">Vault tracking</span><strong>${options.perks.length} offers</strong></div>`
@@ -219,6 +224,7 @@ export function renderHomePage(options: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="${esc(options.communityName)} Perks: ${esc(topicLine)}" />
   <title>${esc(options.communityName)} Perks · Perkules</title>
   <style>${CSS}</style>
 </head>
@@ -265,6 +271,7 @@ export function renderPerkDetailPage(communityName: string, perk: PublicPerk): s
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="${esc(perk.program)} by ${esc(perk.provider)}: ${esc(perk.amountNote || perk.summary)}" />
   <title>${esc(perk.program)} · ${esc(communityName)}</title>
   <style>${CSS}</style>
 </head>

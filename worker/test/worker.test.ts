@@ -255,7 +255,24 @@ test('public SSR, JSON API, and /mcp never expose exclusive redemption codes', a
   assert.equal(homeRes.status, 200);
   const homeHtml = await homeRes.text();
   assert.ok(homeHtml.includes('free CI and compute credits for maintainers'));
+  assert.ok(homeHtml.includes('<meta name="description"'));
+  assert.ok(homeHtml.includes('<h2>'));
+  assert.ok(!homeHtml.includes('<h3>'));
   assert.ok(!homeHtml.includes('EXAMPLE-MEMBER-CODE'));
+
+  const headRes = await handleRequest(new Request('https://perks.example.org/', { method: 'HEAD' }), env);
+  assert.equal(headRes.status, 200);
+  assert.equal(await headRes.text(), '');
+  assert.ok(headRes.headers.get('content-security-policy')?.includes("script-src 'none'"));
+
+  const faviconRes = await handleRequest(new Request('https://perks.example.org/favicon.ico'), env);
+  assert.equal(faviconRes.status, 200);
+  assert.ok(faviconRes.headers.get('content-type')?.includes('image/svg+xml'));
+  assert.ok((await faviconRes.text()).includes('<svg'));
+
+  const detailRes = await handleRequest(new Request('https://perks.example.org/perks/gpu-partner-grant'), env);
+  assert.equal(detailRes.status, 200);
+  assert.ok((await detailRes.text()).includes('<meta name="description"'));
 
   const apiRes = await handleRequest(new Request('https://perks.example.org/api/perks'), env);
   assert.equal(apiRes.status, 200);

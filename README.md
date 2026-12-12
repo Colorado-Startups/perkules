@@ -3,67 +3,71 @@
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-005DE0.svg)](LICENSE)
 [![Cloudflare Free Edge](https://img.shields.io/badge/Stack-GitHub%20%2B%20Cloudflare%20%2B%20MCP-001970.svg)](worker/wrangler.jsonc)
 
-| Surface | [Perkules Wiki](https://github.com/Colorado-Startups/perkules/wiki) · [Project #32](https://github.com/orgs/Colorado-Startups/projects/32) · [Issues](https://github.com/Colorado-Startups/perkules/issues) · [Colorado Perks Live](https://coloradostartups.org/perks/) · [Perks Maintainer Seat](https://coloradostartups.org/get-involved/apply/?role=perks-maintainer) |
+| Surface | Link |
 | --- | --- |
+| Live Reference Edge | [perkules.coloradostartups.workers.dev](https://perkules.coloradostartups.workers.dev/) (`GET /`, `/mcp`, `/health`) |
+| Wiki & Board | [Perkules Wiki](https://github.com/Colorado-Startups/perkules/wiki) · [Project #32](https://github.com/orgs/Colorado-Startups/projects/32) · [Issues](https://github.com/Colorado-Startups/perkules/issues) |
+| Colorado Perks Live | [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) · [Desktop App](https://coloradostartups.org/perkules-app/) |
 
-Open-source gamified startup and community perks hub running 100% inside **three ecosystems** (`GitHub + Cloudflare Free Edge + AI Desktop MCP`). Built for communities, accelerators, coworking spaces, and B2B SaaS partner portals to stand up a branded, trap-checked perks directory in minutes with zero external servers.
+Open-source, topic-first perks hub and free Linux desktop installer running inside **three `$0` ecosystems**: `GitHub + Cloudflare Free Edge (Workers + D1, zero R2 card gate) + AI Desktop MCP`. Enter any custom topic, and your AI Desktop discovers first-party `https://` offers into validated GitHub PRs while Actions runs weekly freshness checks and HMAC-SHA256 D1 syncs.
 
-> **Colorado Startups note:** **Perkus** remains Colorado Startups' own Perks Keeper serving the live public catalog at [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) and [`/mcp/perkus`](https://coloradostartups.org/mcp/perkus), backed by [`Colorado-Startups/startup-credits`](https://github.com/Colorado-Startups/startup-credits). **Perkules** (`Perk` + `Hercules`) packages that pattern into a standalone, self-hostable perks hub for any community or company.
+> **Colorado Startups note:** **Perkus** serves Colorado Startups' own public catalog at [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) and [`/mcp/perkus`](https://coloradostartups.org/mcp/perkus), backed by [`Colorado-Startups/startup-credits`](https://github.com/Colorado-Startups/startup-credits). **Perkules** (`Perk` + `Hercules`) is the open-source engine any community or company can self-host for any topic.
 
 ## Architecture
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#EBF5FE","primaryTextColor":"#001970","primaryBorderColor":"#001970","lineColor":"#001970","textColor":"#001970"}}}%%
 flowchart LR
-  BP["1. blueprints/perkules.yaml<br/>+ Sponsor Perks PRs"] --> W["2. Cloudflare Worker (Perkules SSR + API + /mcp)"]
-  SC["startup-credits Catalog Sync<br/>(HMAC-SHA256 Webhook)"] --> W
-  W --> D1["Cloudflare D1 (SQLite: Perks, Claims, Freshness)"]
-  W --> R2["Cloudflare R2 (Sponsor Assets & Snapshots)"]
-  W --> MCP["3. Streamable HTTP /mcp -> 8 AI Desktop Apps"]
+  BP["1. blueprints/perkules.yaml<br/>+ AI Discovery / Sponsor PRs"] --> W["2. Cloudflare Worker (SSR + API + Dual-Spec /mcp)"]
+  SC["GitHub Actions Freshness<br/>(HMAC-SHA256 Webhook)"] --> W
+  W --> D1["Cloudflare D1 ($0 Cardless SQLite)"]
+  W --> MCP["3. Remote /mcp -> 13+ AI Desktop Apps"]
 ```
 
 ## Capabilities
 
 | Layer | Component | What It Ships | License |
 | --- | --- | --- | --- |
-| Declarative config | [`blueprints/perkules.yaml`](blueprints/perkules.yaml) | Hub metadata, `3` buckets (`incorporated`, `funded_or_partner`, `sponsor_exclusive`), member gating modes, Savings Vault tiers | Apache-2.0 |
-| Database schema | [`worker/migrations/`](worker/migrations/0001_init.sql) | D1 tables for perks, member claims, freshness checks, plus starter seed programs from checked provider pages | Apache-2.0 |
-| Domain & redaction engine | [`worker/src/domain.ts`](worker/src/domain.ts) | Eligibility matcher (`yes`, `check`, `no`), trap detector, strict public/MCP code redaction, Savings Vault rollup, HMAC-SHA256 verification | Apache-2.0 |
-| Remote MCP server | [`worker/src/mcp.ts`](worker/src/mcp.ts) | Streamable HTTP `/mcp` discovery and JSON-RPC 2.0 tools (`list_perks`, `match_perks`, `check_perk_traps`, `get_savings_summary`) | Apache-2.0 |
-| Brand Navy SSR UI | [`worker/src/html.ts`](worker/src/html.ts) | Accessible Brand Navy (`#001970`) UI with Savings Vault HUD, bucket/category filters, trap callouts, zero inline JS | Apache-2.0 |
-| Edge router & webhook | [`worker/src/index.ts`](worker/src/index.ts) | SSR routes, JSON APIs, `/api/match`, HMAC-verified `/api/webhook/sync`, and `/mcp` | Apache-2.0 |
+| Declarative blueprint | [`blueprints/perkules.yaml`](blueprints/perkules.yaml) | Custom topic, community name, dynamic buckets & categories, member gating, topic-adaptive Savings Vault tiers | Apache-2.0 |
+| Cardless D1 schema | [`worker/migrations/`](worker/migrations/0001_init.sql) | Safe `0001..0003` migrations for perks, member claims, `hub_config`, and trap checks with zero R2 billing gate | Apache-2.0 |
+| Domain & redaction engine | [`worker/src/domain.ts`](worker/src/domain.ts) | Eligibility matcher (`yes`, `check`, `no`), card/overage/training trap detector, strict `/mcp` code redaction, HMAC-SHA256 sync | Apache-2.0 |
+| Dual-spec Remote `/mcp` | [`worker/src/mcp.ts`](worker/src/mcp.ts) | Streamable HTTP `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`), RFC 9728 metadata, 5 annotated read-only tools | Apache-2.0 |
+| Local Setup MCP & packager | [`mcp/setup-server.ts`](mcp/setup-server.ts) | Local stdio MCP for pure topic discovery plus 13+ AI Desktop config bundles blocking `.cn`/PRC, Bard, Meta AI, and private IPs | Apache-2.0 |
+| Free Linux Desktop (5 Labors) | [`desktop/src-tauri/`](desktop/src-tauri/Cargo.toml) | Thin Tauri 2 + Brand Navy UI guiding L0..L5 (850 XP, 3-Head Hydra Boss) into `.AppImage`, `.deb`, and Flatpak builds | Apache-2.0 |
+| Brand Navy SSR UI | [`worker/src/html.ts`](worker/src/html.ts) | Zero-JS accessible Brand Navy (`#001970`) directory, Savings Vault HUD, `/favicon.ico`, and strict `script-src 'none'` CSP | Apache-2.0 |
 
-## Perks Buckets & Trap Guards
+## Live Reference Deployment Verification (`S5`)
 
-| Bucket | Who It Fits | Redacted Code Policy |
-| --- | --- | --- |
-| `incorporated` | Public startup credit programs requiring a registered company | Public URLs & trap notes visible |
-| `funded_or_partner` | Investor-network or partner-code cloud & GPU programs | Public requirements visible; partner routing noted |
-| `sponsor_exclusive` | Community-negotiated local or sponsor vendor discounts | `redemption_code` gated strictly to verified members; never returned unverified or on `/mcp` |
+| Surface / Check | Verified Result (`https://perkules.coloradostartups.workers.dev/`) |
+| --- | --- |
+| Live HTTP Edge | `GET /` HTTP `200`, `HEAD /` HTTP `200`, `GET /favicon.ico` HTTP `200`, `1 ms` Worker startup |
+| Strict CSP & Security | `default-src 'self'; style-src 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'` |
+| Remote `/mcp` | `GET /mcp` card + `POST /mcp` (`2026-07-28` `server/discover` & `2025-06-18` `initialize`) + `tools/call list_perks` with `0` exclusive code leaks |
+| Chrome DevTools Audit | `0` console errors and `>= 95` Lighthouse scores across Performance, Accessibility, Best Practices, and SEO |
 
 ## Quickstart
 
-Requirements: Node.js 24 or later and Wrangler CLI.
+Requirements: Node.js 24+ and Wrangler CLI (plus Rust 1.92+ only when building the Linux desktop binary).
 
 ```bash
-# 1. Run unit tests (Node 24 native test runner + TypeScript strip-types)
-node --test worker/test/*.test.mjs
+# 1. Run checks, TypeScript, script self-tests, and unit suites
+node tools/checks.ts && npx tsc --noEmit && npm run scripts:self-test && npm test
 
-# 2. Apply local D1 migrations and run locally
+# 2. Apply local D1 migrations and preview locally
 cd worker
 npx wrangler d1 migrations apply perkules-db --local
 npx wrangler dev
 
-# 3. Deploy to Cloudflare Workers + D1 + R2
+# 3. Deploy to your own $0 cardless Cloudflare account (Workers + D1)
+npx wrangler d1 create perkules-db
 npx wrangler d1 migrations apply perkules-db --remote
 npx wrangler secret put SYNC_WEBHOOK_SECRET
-npx wrangler secret put MEMBER_PASSCODE_HMAC_KEY
 npx wrangler deploy
 ```
 
-## Streamable HTTP `/mcp`
+## Streamable HTTP `/mcp` & 13+ AI Desktops
 
-Once deployed, point any supported AI Desktop client (`Claude Desktop`, `Gemini`, `Antigravity`, `OpenCode`, `Devin Desktop`, `Zed`, `Goose`, or `GitHub Copilot CLI`) at `https://<your-worker-domain>/mcp`:
+Point `ChatGPT / Codex`, `Claude`, `Microsoft 365 Copilot`, `GitHub Copilot`, `Gemini`, `Antigravity`, `Grok Build`, `Devin`, `OpenCode`, `LM Studio`, `AnythingLLM`, `Goose`, or `Zed` at `https://<your-worker-domain>/mcp` (`io.github.Colorado-Startups/perkules`):
 
 - `GET /mcp`: Machine-readable server card with supported tools, buckets, and privacy policy.
-- `POST /mcp`: JSON-RPC 2.0 `initialize`, `tools/list`, and `tools/call` (`list_perks`, `match_perks`, `check_perk_traps`, `get_savings_summary`).
+- `POST /mcp`: JSON-RPC 2.0 `server/discover`, `initialize`, `tools/list`, and `tools/call` (`list_perks`, `match_perks`, `check_perk_traps`, `get_savings_summary`, `compare_perks`).

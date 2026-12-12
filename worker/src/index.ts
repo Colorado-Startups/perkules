@@ -33,14 +33,28 @@ function jsonResponse(payload: unknown, status = 200): Response {
   });
 }
 
-function htmlResponse(html: string, status = 200): Response {
-  return new Response(html, {
+function htmlResponse(html: string, status = 200, headOnly = false): Response {
+  return new Response(headOnly ? null : html, {
     status,
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'public, max-age=30',
       'content-security-policy':
         "default-src 'self'; style-src 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+const FAVICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#001970"/><path d="M20 46V18h14c7.2 0 12 4.3 12 11s-4.8 11-12 11h-6v6h-8zm8-12h5.5c2.9 0 4.5-1.8 4.5-5s-1.6-5-4.5-5H28v10z" fill="#F59E0B"/></svg>';
+
+function faviconResponse(headOnly = false): Response {
+  return new Response(headOnly ? null : FAVICON_SVG, {
+    status: 200,
+    headers: {
+      'content-type': 'image/svg+xml; charset=utf-8',
+      'cache-control': 'public, max-age=86400',
       'x-content-type-options': 'nosniff',
     },
   });
@@ -183,6 +197,10 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
   const hubConfig = await getHubConfig(env.DB, env);
   const communityName = hubConfig.hubName;
 
+  if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname === '/favicon.ico') {
+    return faviconResponse(request.method === 'HEAD');
+  }
+
   if (request.method === 'GET' && url.pathname === '/health') {
     return jsonResponse({
       ok: true,
@@ -232,7 +250,7 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
     return handleSyncWebhook(request, env);
   }
 
-  if (request.method === 'GET' && url.pathname === '/') {
+  if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname === '/') {
     const bucket = url.searchParams.get('bucket') ?? undefined;
     const category = url.searchParams.get('category') ?? undefined;
     const perks = await listPerks(env.DB, { bucket, category, includeExclusiveCode: false });
@@ -245,7 +263,9 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
         perks,
         activeBucket: bucket,
         activeCategory: category,
-      })
+      }),
+      200,
+      request.method === 'HEAD'
     );
   }
 
