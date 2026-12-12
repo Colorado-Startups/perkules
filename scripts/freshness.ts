@@ -23,7 +23,10 @@ export interface FreshnessResult {
   sourceStatus: number | 'error' | 'invalid_url';
 }
 
-export type FetchLike = (input: string, init?: RequestInit) => Promise<{ ok: boolean; status: number }>;
+export type FetchLike = (
+  input: string,
+  init?: RequestInit
+) => Promise<{ ok: boolean; status: number; headers?: { get(name: string): string | null } }>;
 
 export function daysBetween(checkedAt: string, nowIso: string): number {
   const a = Date.parse(`${checkedAt}T00:00:00Z`);
@@ -32,23 +35,42 @@ export function daysBetween(checkedAt: string, nowIso: string): number {
   return Math.floor((b - a) / 86_400_000);
 }
 
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+async function fetchManualValidated(
+  startUrl: string,
+  method: 'HEAD' | 'GET',
+  fetchImpl: FetchLike
+): Promise<number | 'error' | 'invalid_url'> {
+  let currentUrl = startUrl;
+  for (let hop = 0; hop <= 5; hop += 1) {
+    if (!isPublicSafeHttpsUrl(currentUrl)) return 'invalid_url';
+    const res = await fetchImpl(currentUrl, {
+      method,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!REDIRECT_STATUSES.has(res.status)) return res.status;
+    const location = res.headers?.get('location');
+    if (!location) return 'error';
+    try {
+      currentUrl = new URL(location, currentUrl).toString();
+    } catch {
+      return 'invalid_url';
+    }
+    if (!isPublicSafeHttpsUrl(currentUrl)) return 'invalid_url';
+  }
+  return 'error';
+}
+
 async function probeUrl(url: string, fetchImpl: FetchLike): Promise<number | 'error' | 'invalid_url'> {
   if (!isPublicSafeHttpsUrl(url)) return 'invalid_url';
   try {
-    const res = await fetchImpl(url, {
-      method: 'HEAD',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(8000),
-    });
-    if (res.status === 405 || res.status === 403) {
-      const getRes = await fetchImpl(url, {
-        method: 'GET',
-        redirect: 'follow',
-        signal: AbortSignal.timeout(8000),
-      });
-      return getRes.status;
+    const headStatus = await fetchManualValidated(url, 'HEAD', fetchImpl);
+    if (headStatus === 405 || headStatus === 403) {
+      return await fetchManualValidated(url, 'GET', fetchImpl);
     }
-    return res.status;
+    return headStatus;
   } catch {
     return 'error';
   }

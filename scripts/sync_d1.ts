@@ -41,7 +41,15 @@ export async function syncPerksToWorker(options: {
   let synced = 0;
   for (let i = 0; i < options.perks.length; i += 1) {
     const perk = options.perks[i]!;
-    const body = JSON.stringify(i === 0 && options.hubConfig ? { hubConfig: options.hubConfig, ...perk } : perk);
+    const outbound: Record<string, unknown> = { ...perk };
+    delete outbound.redemptionCode;
+    delete outbound.redemption_code;
+    const checked = perk.checkedAt ?? perk.checked_at;
+    if (typeof checked === 'string') {
+      outbound.checkedAt = checked;
+    }
+    delete outbound.checked_at;
+    const body = JSON.stringify(i === 0 && options.hubConfig ? { hubConfig: options.hubConfig, ...outbound } : outbound);
     const sig = signPayloadHmac(options.secret, body);
     const res = await fetchImpl(endpoint, {
       method: 'POST',

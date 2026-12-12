@@ -22,10 +22,16 @@ jobs:
         node tools/checks.ts --self-test
         node tools/checks.ts
         npx tsc --noEmit
-        node --test worker/test/*.test.ts
+        node scripts/discover_verify.ts --self-test
+        node scripts/freshness.ts --self-test
+        node scripts/sync_d1.ts --self-test
+        node --test worker/test/*.test.ts scripts/test/*.test.ts
       standard: |
         node tools/checks.ts --self-test
         node tools/checks.ts
         npx tsc --noEmit
-        node --test worker/test/*.test.ts
+        node scripts/discover_verify.ts --self-test
+        node scripts/freshness.ts --self-test
+        node scripts/sync_d1.ts --self-test
+        node --test worker/test/*.test.ts scripts/test/*.test.ts
         bash tools/secret_scan.sh

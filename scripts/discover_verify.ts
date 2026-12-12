@@ -9,7 +9,28 @@ import { fileURLToPath } from 'node:url';
 
 export const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const PRIVATE_HOST_RE = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\]|.*\.local$|.*\.internal$)/i;
+const PRIVATE_SUFFIX_RE = /^(localhost|.*\.localhost|.*\.local|.*\.internal|.*\.home\.arpa)$/i;
+
+function isPrivateOrReservedHost(rawHost: string): boolean {
+  const host = rawHost.toLowerCase().replace(/\.$/, '');
+  if (!host || PRIVATE_SUFFIX_RE.test(host)) return true;
+  // Reject IPv6 literals ([::1], [fc00::...], [fe80::...], [::ffff:...]) and raw numeric IPs.
+  if (host.startsWith('[') || host.includes(':')) return true;
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+  }
+  return false;
+}
 
 export interface PerkPayload {
   id: string;
@@ -55,7 +76,7 @@ export function isPublicSafeHttpsUrl(raw: unknown): raw is string {
     if (parsed.protocol !== 'https:') return false;
     if (parsed.username || parsed.password) return false;
     if (!parsed.hostname.includes('.')) return false;
-    if (PRIVATE_HOST_RE.test(parsed.hostname)) return false;
+    if (isPrivateOrReservedHost(parsed.hostname)) return false;
     return true;
   } catch {
     return false;
@@ -96,13 +117,13 @@ export function validatePerkRecord(raw: unknown, where = 'perk'): string[] {
   }
 
   if (obj.creditFirstUsd !== undefined && obj.creditFirstUsd !== null) {
-    if (typeof obj.creditFirstUsd !== 'number' || obj.creditFirstUsd < 0) {
-      errors.push(`${where}.creditFirstUsd: must be null or non-negative number`);
+    if (typeof obj.creditFirstUsd !== 'number' || !Number.isFinite(obj.creditFirstUsd) || obj.creditFirstUsd < 0) {
+      errors.push(`${where}.creditFirstUsd: must be null or finite non-negative number`);
     }
   }
   if (obj.creditMaxUsd !== undefined && obj.creditMaxUsd !== null) {
-    if (typeof obj.creditMaxUsd !== 'number' || obj.creditMaxUsd < 0) {
-      errors.push(`${where}.creditMaxUsd: must be null or non-negative number`);
+    if (typeof obj.creditMaxUsd !== 'number' || !Number.isFinite(obj.creditMaxUsd) || obj.creditMaxUsd < 0) {
+      errors.push(`${where}.creditMaxUsd: must be null or finite non-negative number`);
     }
   }
   if (

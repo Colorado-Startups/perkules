@@ -23,6 +23,7 @@
   },
   "include": [
     "tools/**/*.ts",
-    "worker/**/*.ts"
+    "worker/**/*.ts",
+    "scripts/**/*.ts"
   ]
 }
