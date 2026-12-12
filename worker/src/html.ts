@@ -5,6 +5,8 @@ import {
   CO_BRAND_LINE,
   type PublicPerk,
   SAVINGS_TIERS,
+  type SavingsTier,
+  type VaultMode,
   detectTraps,
   formatUsd,
 } from './domain.ts';
@@ -90,6 +92,27 @@ header.hero p {
   padding: 14px 18px;
   margin-bottom: 24px;
 }
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--navy);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.pill--active {
+  background: var(--navy);
+  color: #ffffff;
+  border-color: var(--navy);
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
@@ -134,34 +157,62 @@ a.btn--primary {
 
 export function renderHomePage(options: {
   communityName: string;
+  topic?: string;
+  vaultMode?: VaultMode;
+  tiers?: readonly SavingsTier[];
   perks: readonly PublicPerk[];
   activeBucket?: string;
+  activeCategory?: string;
 }): string {
   const totalCap = options.perks.reduce((sum, p) => sum + (p.creditMaxUsd ?? 0), 0);
   const exclusiveCount = options.perks.filter((p) => p.isExclusive).length;
-  const highestTier = SAVINGS_TIERS[SAVINGS_TIERS.length - 1];
+  const tiers = options.tiers && options.tiers.length > 0 ? options.tiers : SAVINGS_TIERS;
+  const highestTier = tiers[tiers.length - 1] ?? SAVINGS_TIERS[SAVINGS_TIERS.length - 1]!;
+  const buckets = [...new Set(options.perks.map((p) => p.bucket))].sort();
+  const topicLine = options.topic
+    ? `Topic focus: ${options.topic}. Verified offers and trap warnings checked from first-party sources.`
+    : 'Verified community perks, partner offers, and credit programs with trap warnings checked before you apply.';
 
-  const cards = options.perks
-    .map((p) => {
-      const traps = detectTraps(p)
-        .slice(0, 3)
-        .map((w) => `<li>${esc(w)}</li>`)
-        .join('');
-      return `
-        <article class="card" data-perk="${esc(p.id)}">
-          <span class="badge">${esc(p.bucket)}</span>
-          <span class="badge">${esc(p.category)}</span>
-          <h3>${esc(p.program)}</h3>
-          <p class="meta">${esc(p.provider)} · Up to <strong>${esc(formatUsd(p.creditMaxUsd))}</strong> · Checked ${esc(p.checkedAt)}</p>
-          <p>${esc(p.summary)}</p>
-          <ul class="traps">${traps}</ul>
-          <div class="actions">
-            <a class="btn btn--primary" href="/perks/${encodeURIComponent(p.id)}">Details &amp; traps</a>
-            <a class="btn" href="${esc(p.applyUrl)}" rel="noopener">Provider page</a>
-          </div>
-        </article>`;
-    })
-    .join('\n');
+  const bucketPills = buckets.length > 0
+    ? `<nav class="pills" aria-label="Filter by bucket">
+        <a class="pill ${!options.activeBucket ? 'pill--active' : ''}" href="/">All (${options.perks.length})</a>
+        ${buckets
+          .map(
+            (b) =>
+              `<a class="pill ${options.activeBucket === b ? 'pill--active' : ''}" href="/?bucket=${encodeURIComponent(b)}">${esc(b)}</a>`
+          )
+          .join('')}
+      </nav>`
+    : '';
+
+  const cards = options.perks.length > 0
+    ? options.perks
+        .map((p) => {
+          const traps = detectTraps(p)
+            .slice(0, 3)
+            .map((w) => `<li>${esc(w)}</li>`)
+            .join('');
+          const capLabel = p.creditMaxUsd !== null ? `Up to ${formatUsd(p.creditMaxUsd)}` : (p.amountNote || 'Varies');
+          return `
+            <article class="card" data-perk="${esc(p.id)}">
+              <span class="badge">${esc(p.bucket)}</span>
+              <span class="badge">${esc(p.category)}</span>
+              <h3>${esc(p.program)}</h3>
+              <p class="meta">${esc(p.provider)} · <strong>${esc(capLabel)}</strong> · Checked ${esc(p.checkedAt)}</p>
+              <p>${esc(p.summary)}</p>
+              <ul class="traps">${traps}</ul>
+              <div class="actions">
+                <a class="btn btn--primary" href="/perks/${encodeURIComponent(p.id)}">Details &amp; traps</a>
+                <a class="btn" href="${esc(p.applyUrl)}" rel="noopener">Provider page</a>
+              </div>
+            </article>`;
+        })
+        .join('\n')
+    : `<div class="card"><h3>No perks published yet</h3><p class="meta">Pair your AI Desktop with <code>mcp/setup-server.ts</code> to discover and sync verified first-party offers for your topic.</p></div>`;
+
+  const valueKpi = options.vaultMode === 'count'
+    ? `<div class="kpi"><span class="meta">Vault tracking</span><strong>${options.perks.length} offers</strong></div>`
+    : `<div class="kpi"><span class="meta">Stated max caps</span><strong>${esc(formatUsd(totalCap))}</strong></div>`;
 
   return `<!doctype html>
 <html lang="en">
@@ -175,20 +226,21 @@ export function renderHomePage(options: {
   <main class="wrap">
     <header class="hero">
       <p class="meta">${esc(CO_BRAND_LINE)}</p>
-      <h1>${esc(options.communityName)} Perks Hub</h1>
-      <p>Verified startup credits, partner programs, and community member offers with trap warnings checked before you apply.</p>
+      <h1>${esc(options.communityName)}</h1>
+      <p>${esc(topicLine)}</p>
       <p class="meta">Streamable HTTP MCP endpoint: <code>/mcp</code></p>
     </header>
     <section class="kpis" aria-label="Catalog summary">
       <div class="kpi"><span class="meta">Active perks</span><strong>${options.perks.length}</strong></div>
-      <div class="kpi"><span class="meta">Stated max caps</span><strong>${esc(formatUsd(totalCap))}</strong></div>
+      ${valueKpi}
       <div class="kpi"><span class="meta">Member exclusives</span><strong>${exclusiveCount}</strong></div>
       <div class="kpi"><span class="meta">Top vault milestone</span><strong>${esc(highestTier.name)}</strong></div>
     </section>
     <details class="hud">
       <summary>Savings Vault &amp; AI Match Guide (Hide HUD by closing)</summary>
-      <p>POST JSON to <code>/api/match</code> or call <code>match_perks</code> via <code>/mcp</code> to compute eligible credits without exposing member codes.</p>
+      <p>POST JSON to <code>/api/match</code> or call <code>match_perks</code> via <code>/mcp</code> to compute eligible offers without exposing member codes.</p>
     </details>
+    ${bucketPills}
     <section aria-label="Perks catalog">
       <div class="grid">${cards}</div>
     </section>
@@ -201,13 +253,19 @@ export function renderPerkDetailPage(communityName: string, perk: PublicPerk): s
   const warnings = detectTraps(perk)
     .map((w) => `<li>${esc(w)}</li>`)
     .join('');
+  const reqHtml = perk.requirements.length > 0
+    ? `<h2>Requirements</h2><ul>${perk.requirements.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`
+    : '';
+  const stepsHtml = perk.applySteps.length > 0
+    ? `<h2>Apply steps</h2><ol>${perk.applySteps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${esc(perk.program)} · ${esc(communityName)} Perks</title>
+  <title>${esc(perk.program)} · ${esc(communityName)}</title>
   <style>${CSS}</style>
 </head>
 <body>
@@ -218,7 +276,9 @@ export function renderPerkDetailPage(communityName: string, perk: PublicPerk): s
       <span class="badge">${esc(perk.category)}</span>
       <h1>${esc(perk.program)}</h1>
       <p class="meta">${esc(perk.provider)} · First tier: ${esc(formatUsd(perk.creditFirstUsd))} · Max cap: ${esc(formatUsd(perk.creditMaxUsd))} · Checked ${esc(perk.checkedAt)}</p>
-      <p>${esc(perk.summary)}</p>
+      <p>${esc(perk.amountNote || perk.summary)}</p>
+      ${reqHtml}
+      ${stepsHtml}
       <h2>Eligibility &amp; traps</h2>
       <ul class="traps">${warnings}</ul>
       <div class="actions">

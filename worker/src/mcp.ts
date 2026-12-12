@@ -4,13 +4,14 @@
 import {
   ALLOWED_AI_CLIENTS,
   CO_BRAND_LINE,
+  type HubConfig,
   SAVINGS_TIERS,
   SERVICE_VERSION,
   computeSavingsVault,
   detectTraps,
   readBoundedText,
 } from './domain.ts';
-import { getPerk, listPerks, type WorkerEnv } from './db.ts';
+import { getHubConfig, getPerk, listPerks, type WorkerEnv } from './db.ts';
 
 export const MCP_TOOLS = [
   {
@@ -19,20 +20,8 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        bucket: { type: 'string', enum: ['incorporated', 'funded_or_partner', 'sponsor_exclusive'] },
-        category: {
-          type: 'string',
-          enum: [
-            'cloud-gpu',
-            'dev-tools',
-            'ai-inference',
-            'design-productivity',
-            'finance-legal',
-            'analytics',
-            'security',
-            'other',
-          ],
-        },
+        bucket: { type: 'string', description: 'Dynamic bucket slug (e.g. open-source, incorporated).' },
+        category: { type: 'string', description: 'Dynamic category slug (e.g. ci-cd, cloud-gpu).' },
       },
       additionalProperties: false,
     },
@@ -79,20 +68,22 @@ export const MCP_TOOLS = [
   },
 ] as const;
 
-export function buildMcpCard(env: WorkerEnv): Record<string, unknown> {
+export function buildMcpCard(env: WorkerEnv, hubConfig?: HubConfig): Record<string, unknown> {
   const siteUrl = (env.SITE_URL || 'https://perks.example.org').replace(/\/+$/, '');
   return {
     service: 'perkules',
     version: SERVICE_VERSION,
-    community: env.COMMUNITY_NAME || 'Colorado Startups',
+    community: hubConfig?.hubName ?? env.COMMUNITY_NAME ?? 'Community Perks Hub',
+    topic: hubConfig?.topic ?? env.HUB_TOPIC ?? '',
     co_brand_line: CO_BRAND_LINE,
+    vault_mode: hubConfig?.vaultMode ?? 'dollar',
     mcp_protocol_version: env.MCP_PROTOCOL_VERSION || '2025-06-18',
     mcp_endpoint: `${siteUrl}/mcp`,
-    stack: ['GitHub', 'Cloudflare Workers + D1 + R2', 'AI Desktop MCP'],
+    stack: ['GitHub', 'Cloudflare Workers + D1', 'AI Desktop MCP'],
     privacy: {
       member_redemption_codes_exposed: false,
     },
-    savings_tiers: SAVINGS_TIERS,
+    savings_tiers: hubConfig?.tiers ?? SAVINGS_TIERS,
     tools: MCP_TOOLS.map((t) => t.name),
     allowed_ai_clients: ALLOWED_AI_CLIENTS,
   };
@@ -176,13 +167,20 @@ export async function handleMcpPost(request: Request, env: WorkerEnv): Promise<R
       ) {
         return rpcError(id, -32602, 'incorporated, companyAgeYears, and hasPartnerOrFunding are required');
       }
-      const perks = await listPerks(env.DB, { includeExclusiveCode: false });
-      const vault = computeSavingsVault(perks, {
-        incorporated: args.incorporated,
-        companyAgeYears: args.companyAgeYears,
-        hasPartnerOrFunding: args.hasPartnerOrFunding,
-        memberVerified: false,
-      });
+      const [perks, hubConfig] = await Promise.all([
+        listPerks(env.DB, { includeExclusiveCode: false }),
+        getHubConfig(env.DB, env),
+      ]);
+      const vault = computeSavingsVault(
+        perks,
+        {
+          incorporated: args.incorporated,
+          companyAgeYears: args.companyAgeYears,
+          hasPartnerOrFunding: args.hasPartnerOrFunding,
+          memberVerified: false,
+        },
+        { vaultMode: hubConfig.vaultMode, tiers: hubConfig.tiers }
+      );
       const payload =
         name === 'get_savings_summary'
           ? {
