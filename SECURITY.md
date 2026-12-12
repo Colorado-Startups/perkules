@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-Please report security issues privately through GitHub Security Advisories for `Colorado-Startups/perkules` or email `security@coloradostartups.org` with reproduction steps. Do not open public issues for unpatched security bugs or leaked member codes.
+Please report security issues privately through GitHub Security Advisories for `Colorado-Startups/perkules` with reproduction steps. Do not open public issues for unpatched security bugs or leaked member codes.
 
 ## Architectural Security Guarantees
 
