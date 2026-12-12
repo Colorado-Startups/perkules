@@ -15,7 +15,7 @@ SELECT id, perk_id, member_domain, claimed_at FROM perk_claims;
 DROP TABLE perk_claims;
 
 CREATE TABLE perks_new (
-  id TEXT PRIMARY KEY CHECK (length(id) > 0 AND id NOT GLOB '*[^a-z0-9_-]*'),
+  id TEXT PRIMARY KEY CHECK (length(id) > 0),
   provider TEXT NOT NULL,
   program TEXT NOT NULL,
   bucket TEXT NOT NULL CHECK (length(bucket) > 0 AND bucket NOT GLOB '*[^a-z0-9_-]*'),
@@ -85,4 +85,4 @@ CREATE TABLE IF NOT EXISTS hub_config (
 );
 
 INSERT OR IGNORE INTO hub_config (id, topic, hub_name, vault_mode)
-VALUES (1, '', 'Community Perks Hub', 'dollar');
+VALUES (1, '', '', 'dollar');

@@ -10,7 +10,7 @@ import {
   detectTraps,
   readBoundedText,
 } from './domain.ts';
-import { getPerk, listPerks, type WorkerEnv } from './db.ts';
+import { getHubConfig, getPerk, listPerks, type WorkerEnv } from './db.ts';
 
 export const MCP_TOOLS = [
   {
@@ -19,20 +19,8 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        bucket: { type: 'string', enum: ['incorporated', 'funded_or_partner', 'sponsor_exclusive'] },
-        category: {
-          type: 'string',
-          enum: [
-            'cloud-gpu',
-            'dev-tools',
-            'ai-inference',
-            'design-productivity',
-            'finance-legal',
-            'analytics',
-            'security',
-            'other',
-          ],
-        },
+        bucket: { type: 'string', description: 'Dynamic bucket slug (e.g. open-source, incorporated).' },
+        category: { type: 'string', description: 'Dynamic category slug (e.g. ci-cd, cloud-gpu).' },
       },
       additionalProperties: false,
     },
@@ -88,7 +76,7 @@ export function buildMcpCard(env: WorkerEnv): Record<string, unknown> {
     co_brand_line: CO_BRAND_LINE,
     mcp_protocol_version: env.MCP_PROTOCOL_VERSION || '2025-06-18',
     mcp_endpoint: `${siteUrl}/mcp`,
-    stack: ['GitHub', 'Cloudflare Workers + D1 + R2', 'AI Desktop MCP'],
+    stack: ['GitHub', 'Cloudflare Workers + D1', 'AI Desktop MCP'],
     privacy: {
       member_redemption_codes_exposed: false,
     },
@@ -176,13 +164,20 @@ export async function handleMcpPost(request: Request, env: WorkerEnv): Promise<R
       ) {
         return rpcError(id, -32602, 'incorporated, companyAgeYears, and hasPartnerOrFunding are required');
       }
-      const perks = await listPerks(env.DB, { includeExclusiveCode: false });
-      const vault = computeSavingsVault(perks, {
-        incorporated: args.incorporated,
-        companyAgeYears: args.companyAgeYears,
-        hasPartnerOrFunding: args.hasPartnerOrFunding,
-        memberVerified: false,
-      });
+      const [perks, hubConfig] = await Promise.all([
+        listPerks(env.DB, { includeExclusiveCode: false }),
+        getHubConfig(env.DB, env),
+      ]);
+      const vault = computeSavingsVault(
+        perks,
+        {
+          incorporated: args.incorporated,
+          companyAgeYears: args.companyAgeYears,
+          hasPartnerOrFunding: args.hasPartnerOrFunding,
+          memberVerified: false,
+        },
+        { vaultMode: hubConfig.vaultMode, tiers: hubConfig.tiers }
+      );
       const payload =
         name === 'get_savings_summary'
           ? {

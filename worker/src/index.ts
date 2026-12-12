@@ -98,7 +98,25 @@ async function handleSyncWebhook(request: Request, env: WorkerEnv): Promise<Resp
     return jsonResponse({ error: 'invalid_json' }, 400);
   }
 
-  if (payload.hubConfig && typeof payload.hubConfig === 'object' && !Array.isArray(payload.hubConfig)) {
+  const hasHubConfig =
+    Boolean(payload.hubConfig && typeof payload.hubConfig === 'object' && !Array.isArray(payload.hubConfig));
+  const hasPerkFields = payload.id !== undefined || !hasHubConfig;
+
+  const rawId = typeof payload.id === 'string' ? payload.id.trim() : '';
+  const provider = typeof payload.provider === 'string' ? payload.provider.trim() : '';
+  const program = typeof payload.program === 'string' ? payload.program.trim() : '';
+  const bucket = typeof payload.bucket === 'string' ? payload.bucket.trim() : '';
+  const category = typeof payload.category === 'string' ? payload.category.trim() : '';
+  const applyUrl = isValidSafeHttpsUrl(payload.applyUrl) ? payload.applyUrl : '';
+  const sourceUrl = isValidSafeHttpsUrl(payload.sourceUrl) ? payload.sourceUrl : '';
+
+  if (hasPerkFields) {
+    if (!isValidSlug(rawId) || !provider || !program || !isValidSlug(bucket) || !isValidSlug(category) || !applyUrl || !sourceUrl) {
+      return jsonResponse({ error: 'invalid_perk_payload' }, 400);
+    }
+  }
+
+  if (hasHubConfig) {
     const hc = payload.hubConfig as Record<string, unknown>;
     const existing = await getHubConfig(env.DB, env);
     await upsertHubConfig(env.DB, {
@@ -110,32 +128,17 @@ async function handleSyncWebhook(request: Request, env: WorkerEnv): Promise<Resp
       tiers: Array.isArray(hc.tiers) && hc.tiers.length > 0 ? hc.tiers : existing.tiers,
       updatedAt: new Date().toISOString().slice(0, 10),
     });
-    if (!payload.id) {
+    if (!hasPerkFields) {
       return jsonResponse({ status: 'hub_config_updated' }, 200);
     }
   }
 
-  if (
-    !isValidSlug(typeof payload.id === 'string' ? payload.id.trim() : '') ||
-    typeof payload.provider !== 'string' ||
-    !payload.provider.trim() ||
-    typeof payload.program !== 'string' ||
-    !payload.program.trim() ||
-    !isValidSlug(typeof payload.bucket === 'string' ? payload.bucket.trim() : '') ||
-    !isValidSlug(typeof payload.category === 'string' ? payload.category.trim() : '') ||
-    !isValidSafeHttpsUrl(payload.applyUrl) ||
-    !isValidSafeHttpsUrl(payload.sourceUrl)
-  ) {
-    return jsonResponse({ error: 'invalid_perk_payload' }, 400);
-  }
-
-  const id = (payload.id as string).trim();
   await upsertPerk(env.DB, {
-    id,
-    provider: payload.provider.trim(),
-    program: payload.program.trim(),
-    bucket: (payload.bucket as string).trim(),
-    category: (payload.category as string).trim(),
+    id: rawId,
+    provider,
+    program,
+    bucket,
+    category,
     creditFirstUsd: typeof payload.creditFirstUsd === 'number' ? payload.creditFirstUsd : null,
     creditMaxUsd: typeof payload.creditMaxUsd === 'number' ? payload.creditMaxUsd : null,
     creditFirstComputed: Boolean(payload.creditFirstComputed),
@@ -154,15 +157,15 @@ async function handleSyncWebhook(request: Request, env: WorkerEnv): Promise<Resp
     tags: Array.isArray(payload.tags) ? payload.tags.filter((v): v is string => typeof v === 'string') : [],
     eligibilityJson: JSON.stringify(payload.eligibility ?? {}),
     trapsJson: JSON.stringify(payload.traps ?? {}),
-    applyUrl: payload.applyUrl,
-    sourceUrl: payload.sourceUrl,
+    applyUrl,
+    sourceUrl,
     isExclusive: Boolean(payload.isExclusive),
     redemptionCode: typeof payload.redemptionCode === 'string' ? payload.redemptionCode : null,
     checkedAt: typeof payload.checkedAt === 'string' ? payload.checkedAt : new Date().toISOString().slice(0, 10),
     active: payload.active === undefined ? true : Boolean(payload.active),
   });
 
-  return jsonResponse({ status: 'upserted', id }, 200);
+  return jsonResponse({ status: 'upserted', id: rawId }, 200);
 }
 
 export async function handleRequest(request: Request, env: WorkerEnv): Promise<Response> {
