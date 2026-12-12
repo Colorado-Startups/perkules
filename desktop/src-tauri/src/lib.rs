@@ -15,6 +15,11 @@ use github::{BlueprintDraft, render_blueprint_yaml};
 
 const KEYRING_SERVICE: &str = "org.coloradostartups.perkules";
 const CF_TOKEN_NAME: &str = "cloudflare_oauth_token";
+const MIGRATIONS: [&str; 3] = [
+    include_str!("../../../worker/migrations/0001_init.sql"),
+    include_str!("../../../worker/migrations/0002_seed_starter.sql"),
+    include_str!("../../../worker/migrations/0003_topic_blueprints.sql"),
+];
 
 #[tauri::command]
 fn preview_blueprint_command(draft: BlueprintDraft) -> Result<String, String> {
@@ -94,6 +99,16 @@ async fn deploy_perkules_worker(
     let d1_id = cloudflare::cf_ensure_d1_database(&http, &token, &account_id, &d1_database_name)
         .await
         .map_err(|e| format!("{e:?}"))?;
+    let initialized = cloudflare::cf_has_table(&http, &token, &account_id, &d1_id, "hub_config")
+        .await
+        .map_err(|e| format!("{e:?}"))?;
+    if !initialized {
+        for sql in MIGRATIONS {
+            cloudflare::cf_apply_d1_sql(&http, &token, &account_id, &d1_id, sql)
+                .await
+                .map_err(|e| format!("{e:?}"))?;
+        }
+    }
     cloudflare::cf_upload_worker(&http, &token, &account_id, &clean_name, &d1_id, &worker_js)
         .await
         .map_err(|e| format!("{e:?}"))?;

@@ -26,7 +26,21 @@ function esc(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function renderDesktopHtml(state: QuestState): string {
+export interface NativeFields {
+  clientId: string;
+  accountId: string;
+  scriptName: string;
+  mcpUrl: string;
+}
+
+const DEFAULT_NATIVE_FIELDS: NativeFields = {
+  clientId: '',
+  accountId: '',
+  scriptName: 'perkules',
+  mcpUrl: 'https://perkules.coloradostartups.workers.dev/mcp',
+};
+
+export function renderDesktopHtml(state: QuestState, nativeFields: NativeFields = DEFAULT_NATIVE_FIELDS): string {
   const xp = computeEarnedXp(state);
   const pct = computeProgressPct(state);
   const hydraDone = isHydraDefeated(state.hydra);
@@ -114,16 +128,16 @@ export function renderDesktopHtml(state: QuestState): string {
       <h2>Cloudflare Edge &amp; 13-AI Desktop Actions</h2>
       <div class="fields">
         <label>Cloudflare OAuth Client ID
-          <input type="text" data-native="clientId" placeholder="PERKULES_CF_CLIENT_ID" />
+          <input type="text" data-native="clientId" value="${esc(nativeFields.clientId)}" placeholder="PERKULES_CF_CLIENT_ID" />
         </label>
         <label>Cloudflare Account ID (32-hex)
-          <input type="text" data-native="accountId" placeholder="0123456789abcdef0123456789abcdef" />
+          <input type="text" data-native="accountId" value="${esc(nativeFields.accountId)}" placeholder="0123456789abcdef0123456789abcdef" />
         </label>
         <label>Worker Script &amp; D1 Database Name
-          <input type="text" data-native="scriptName" value="perkules" />
+          <input type="text" data-native="scriptName" value="${esc(nativeFields.scriptName)}" />
         </label>
         <label>Remote /mcp URL (13+ AI Export)
-          <input type="url" data-native="mcpUrl" value="https://perkules.coloradostartups.workers.dev/mcp" />
+          <input type="url" data-native="mcpUrl" value="${esc(nativeFields.mcpUrl)}" />
         </label>
       </div>
       <div class="native-actions">
@@ -155,16 +169,19 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
   setState: (next: QuestState) => void;
 } {
   let state = initial;
+  const nativeFields: NativeFields = { ...DEFAULT_NATIVE_FIELDS };
   const setNativeOutput = (text: string): void => {
     const pre = root.querySelector<HTMLElement>('#native-bridge-output');
     if (pre) pre.textContent = text;
   };
-  const readNativeInput = (name: string, fallback = ''): string => {
+  const readNativeInput = (name: keyof NativeFields, fallback = ''): string => {
     const el = root.querySelector<HTMLInputElement>(`[data-native="${name}"]`);
-    return el?.value?.trim() || fallback;
+    const val = (el?.value ?? nativeFields[name]).trim();
+    nativeFields[name] = val || fallback;
+    return nativeFields[name];
   };
   const paint = (): void => {
-    root.innerHTML = renderDesktopHtml(state);
+    root.innerHTML = renderDesktopHtml(state, nativeFields);
   };
   paint();
 
@@ -236,8 +253,14 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
 
     const handleFieldEvent = (ev: Event): void => {
       const el = ev.target as HTMLInputElement | HTMLSelectElement | null;
-      const field = el?.dataset.field;
-      if (!field || !el) return;
+      if (!el) return;
+      const nativeKey = el.dataset.native as keyof NativeFields | undefined;
+      if (nativeKey && nativeKey in nativeFields) {
+        nativeFields[nativeKey] = el.value;
+        return;
+      }
+      const field = el.dataset.field;
+      if (!field) return;
       if (field === 'communityName') state = updateBlueprintDraft(state, { communityName: el.value });
       else if (field === 'topic') state = updateBlueprintDraft(state, { topic: el.value });
       else if (field === 'vaultMode') state = updateBlueprintDraft(state, { vaultMode: el.value === 'count' ? 'count' : 'dollar' });

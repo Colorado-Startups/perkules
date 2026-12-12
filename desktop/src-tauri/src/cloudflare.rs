@@ -242,6 +242,54 @@ pub async fn cf_apply_d1_sql(
     Ok(())
 }
 
+pub async fn cf_has_table(
+    client: &reqwest::Client,
+    token: &str,
+    account_id: &str,
+    database_id: &str,
+    table_name: &str,
+) -> Result<bool, DeployError> {
+    let acc = validate_account_id(account_id)?;
+    let db = validate_d1_database_id(database_id)?;
+    if !table_name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return Err(DeployError::Refused(String::from("Invalid SQL table identifier")));
+    }
+    let url = format!("{CF_API}/accounts/{acc}/d1/database/{db}/query");
+    let resp = client
+        .request(Method::POST, url)
+        .bearer_auth(token)
+        .json(&json!({
+            "sql": "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+            "params": [table_name]
+        }))
+        .send()
+        .await
+        .map_err(|e| DeployError::Network(scrub_token(&e.to_string(), token)))?;
+    let status = resp.status().as_u16();
+    let val: Value = resp
+        .json()
+        .await
+        .map_err(|e| DeployError::Network(scrub_token(&e.to_string(), token)))?;
+    if status == 401 {
+        return Err(DeployError::Expired);
+    }
+    if status == 403 {
+        return Err(DeployError::NoAccess);
+    }
+    if !(200..300).contains(&status) {
+        return Err(DeployError::Refused(scrub_token(&val.to_string(), token)));
+    }
+    let count = val
+        .get("result")
+        .and_then(|r| r.as_array())
+        .and_then(|arr| arr.first())
+        .and_then(|first| first.get("results"))
+        .and_then(|rows| rows.as_array())
+        .map(|rows| rows.len())
+        .unwrap_or(0);
+    Ok(count > 0)
+}
+
 pub async fn cf_enable_workers_dev_subdomain(
     client: &reqwest::Client,
     token: &str,
