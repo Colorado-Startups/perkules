@@ -30,6 +30,7 @@ export interface NativeFields {
   clientId: string;
   accountId: string;
   scriptName: string;
+  dbName: string;
   mcpUrl: string;
 }
 
@@ -37,6 +38,7 @@ const DEFAULT_NATIVE_FIELDS: NativeFields = {
   clientId: '',
   accountId: '',
   scriptName: 'perkules',
+  dbName: '',
   mcpUrl: 'https://perkules.coloradostartups.workers.dev/mcp',
 };
 
@@ -133,8 +135,11 @@ export function renderDesktopHtml(state: QuestState, nativeFields: NativeFields 
         <label>Cloudflare Account ID (32-hex)
           <input type="text" data-native="accountId" value="${esc(nativeFields.accountId)}" placeholder="0123456789abcdef0123456789abcdef" />
         </label>
-        <label>Worker Script &amp; D1 Database Name
+        <label>Worker Script Name
           <input type="text" data-native="scriptName" value="${esc(nativeFields.scriptName)}" />
+        </label>
+        <label>D1 Database Name (blank reuses existing DB)
+          <input type="text" data-native="dbName" value="${esc(nativeFields.dbName)}" placeholder="auto or perkules-db" />
         </label>
         <label>Remote /mcp URL (13+ AI Export)
           <input type="url" data-native="mcpUrl" value="${esc(nativeFields.mcpUrl)}" />
@@ -151,6 +156,14 @@ export function renderDesktopHtml(state: QuestState, nativeFields: NativeFields 
 
     <section class="grid">${laborCards}</section>
   </main>`;
+}
+
+export function formatClientBundleOutput(
+  items: readonly Array<{ id: string; name?: string; filename: string; content: string }>
+): string {
+  const header = `Generated ${items.length} AI Desktop configs (copy into client settings):`;
+  const sections = items.map((item) => `=== ${item.name ?? item.id} (${item.filename}) ===\n${item.content.trimEnd()}`);
+  return [header, ...sections].join('\n\n');
 }
 
 export async function invokeTauri<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -232,21 +245,22 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
       } else if (action === 'native-deploy') {
         const accountId = readNativeInput('accountId');
         const scriptName = readNativeInput('scriptName', 'perkules');
+        const dbName = readNativeInput('dbName');
         void invokeTauri<string>('deploy_perkules_worker', {
           accountId,
           scriptName,
-          d1DatabaseName: `${scriptName}-db`,
+          d1DatabaseName: dbName || null,
           workerJsOverride: null,
         })
           .then((liveUrl) => setNativeOutput(`Deployed $0 Edge Worker + D1 at ${liveUrl}`))
           .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
       } else if (action === 'native-bundle') {
         const mcpUrl = readNativeInput('mcpUrl', 'https://perkules.coloradostartups.workers.dev/mcp');
-        void invokeTauri<Array<{ id: string; filename: string }>>('generate_ai_bundle_command', {
+        void invokeTauri<Array<{ id: string; name: string; filename: string; content: string }>>('generate_ai_bundle_command', {
           mcpUrl,
           slug: state.draft.slug,
         })
-          .then((items) => setNativeOutput(`Generated ${items.length} AI configs: ${items.map((i) => i.filename).join(', ')}`))
+          .then((items) => setNativeOutput(formatClientBundleOutput(items)))
           .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
       }
     });

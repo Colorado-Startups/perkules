@@ -15,11 +15,14 @@ use github::{BlueprintDraft, render_blueprint_yaml};
 
 const KEYRING_SERVICE: &str = "org.coloradostartups.perkules";
 const CF_TOKEN_NAME: &str = "cloudflare_oauth_token";
-const MIGRATIONS: [&str; 3] = [
-    include_str!("../../../worker/migrations/0001_init.sql"),
-    include_str!("../../../worker/migrations/0002_seed_starter.sql"),
-    include_str!("../../../worker/migrations/0003_topic_blueprints.sql"),
+const MIGRATIONS: [(&str, &str); 3] = [
+    ("0001_init.sql", include_str!("../../../worker/migrations/0001_init.sql")),
+    ("0002_seed_starter.sql", include_str!("../../../worker/migrations/0002_seed_starter.sql")),
+    ("0003_topic_blueprints.sql", include_str!("../../../worker/migrations/0003_topic_blueprints.sql")),
 ];
+
+const D1_LEDGER_INIT_SQL: &str =
+    "CREATE TABLE IF NOT EXISTS d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL);";
 
 #[tauri::command]
 fn preview_blueprint_command(draft: BlueprintDraft) -> Result<String, String> {
@@ -76,7 +79,7 @@ async fn deploy_perkules_worker(
     app: AppHandle,
     account_id: String,
     script_name: String,
-    d1_database_name: String,
+    d1_database_name: Option<String>,
     worker_js_override: Option<String>,
 ) -> Result<String, String> {
     let clean_name = validate_script_name(&script_name).map_err(|e| format!("{e:?}"))?;
@@ -96,17 +99,53 @@ async fn deploy_perkules_worker(
         }
     };
     let http = reqwest::Client::new();
-    let d1_id = cloudflare::cf_ensure_d1_database(&http, &token, &account_id, &d1_database_name)
-        .await
-        .map_err(|e| format!("{e:?}"))?;
+    let explicit_db = d1_database_name.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let d1_id = match explicit_db {
+        Some(name) => cloudflare::cf_ensure_d1_database(&http, &token, &account_id, name)
+            .await
+            .map_err(|e| format!("{e:?}"))?,
+        None => match cloudflare::cf_existing_worker_d1_id(&http, &token, &account_id, &clean_name)
+            .await
+            .map_err(|e| format!("{e:?}"))?
+        {
+            Some(existing_id) => existing_id,
+            None => cloudflare::cf_ensure_d1_database(&http, &token, &account_id, &format!("{clean_name}-db"))
+                .await
+                .map_err(|e| format!("{e:?}"))?,
+        },
+    };
     let initialized = cloudflare::cf_has_table(&http, &token, &account_id, &d1_id, "hub_config")
         .await
         .map_err(|e| format!("{e:?}"))?;
+    cloudflare::cf_apply_d1_sql(&http, &token, &account_id, &d1_id, D1_LEDGER_INIT_SQL)
+        .await
+        .map_err(|e| format!("{e:?}"))?;
     if !initialized {
-        for sql in MIGRATIONS {
+        for (name, sql) in MIGRATIONS {
             cloudflare::cf_apply_d1_sql(&http, &token, &account_id, &d1_id, sql)
                 .await
                 .map_err(|e| format!("{e:?}"))?;
+            cloudflare::cf_apply_d1_sql(
+                &http,
+                &token,
+                &account_id,
+                &d1_id,
+                &format!("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('{name}');"),
+            )
+            .await
+            .map_err(|e| format!("{e:?}"))?;
+        }
+    } else {
+        for (name, _) in MIGRATIONS {
+            cloudflare::cf_apply_d1_sql(
+                &http,
+                &token,
+                &account_id,
+                &d1_id,
+                &format!("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('{name}');"),
+            )
+            .await
+            .map_err(|e| format!("{e:?}"))?;
         }
     }
     cloudflare::cf_upload_worker(&http, &token, &account_id, &clean_name, &d1_id, &worker_js)

@@ -290,6 +290,53 @@ pub async fn cf_has_table(
     Ok(count > 0)
 }
 
+pub async fn cf_existing_worker_d1_id(
+    client: &reqwest::Client,
+    token: &str,
+    account_id: &str,
+    script_name: &str,
+) -> Result<Option<String>, DeployError> {
+    let acc = validate_account_id(account_id)?;
+    let name = validate_script_name(script_name)?;
+    let url = format!("{CF_API}/accounts/{acc}/workers/scripts/{name}/settings");
+    let resp = client
+        .request(Method::GET, url)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|e| DeployError::Network(scrub_token(&e.to_string(), token)))?;
+    let status = resp.status().as_u16();
+    if status == 404 {
+        return Ok(None);
+    }
+    if status == 401 {
+        return Err(DeployError::Expired);
+    }
+    if status == 403 {
+        return Err(DeployError::NoAccess);
+    }
+    if !(200..300).contains(&status) {
+        return Ok(None);
+    }
+    let val: Value = resp
+        .json()
+        .await
+        .map_err(|e| DeployError::Network(scrub_token(&e.to_string(), token)))?;
+    let db_id = val
+        .get("result")
+        .and_then(|r| r.get("bindings"))
+        .and_then(|b| b.as_array())
+        .and_then(|items| {
+            items.iter().find(|item| {
+                item.get("name").and_then(|n| n.as_str()) == Some("DB")
+                    && item.get("type").and_then(|t| t.as_str()) == Some("d1")
+            })
+        })
+        .and_then(|binding| binding.get("id").and_then(|v| v.as_str()))
+        .map(|s| s.to_owned());
+    Ok(db_id)
+}
+
 pub async fn cf_enable_workers_dev_subdomain(
     client: &reqwest::Client,
     token: &str,
