@@ -18,6 +18,12 @@ jobs:
     uses: SoulCraft-Org/bastion/.github/workflows/ci-standard.yml@0719662ec0229ad14c8d1aca4a5f2dfd4c954abf # v7.2.0
     with:
       node-version: "24"
+      standard-paths: |
+        desktop/src-tauri/**
+        desktop/src/**
+        scripts/build-desktop.ts
+        scripts/emit-worker.ts
+        .github/workflows/ci.yml
       short: |
         node tools/checks.ts --self-test
         node tools/checks.ts
@@ -28,7 +34,9 @@ jobs:
         node mcp/setup-server.ts --self-test
         node scripts/build-mcp-bundles.ts --self-test
         node scripts/build-desktop.ts --self-test
+        node scripts/emit-worker.ts --self-test
         node --test worker/test/*.test.ts scripts/test/*.test.ts mcp/test/*.test.ts desktop/test/*.test.ts
+        bash tools/secret_scan.sh
       standard: |
         node tools/checks.ts --self-test
         node tools/checks.ts
@@ -39,5 +47,13 @@ jobs:
         node mcp/setup-server.ts --self-test
         node scripts/build-mcp-bundles.ts --self-test
         node scripts/build-desktop.ts --self-test
+        node scripts/emit-worker.ts --self-test
         node --test worker/test/*.test.ts scripts/test/*.test.ts mcp/test/*.test.ts desktop/test/*.test.ts
         bash tools/secret_scan.sh
+        node scripts/build-desktop.ts
+        node scripts/emit-worker.ts
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libgtk-3-dev
+        rustup toolchain install stable --profile minimal
+        rustup default stable
+        cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml

@@ -26,7 +26,23 @@ function esc(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function renderDesktopHtml(state: QuestState): string {
+export interface NativeFields {
+  clientId: string;
+  accountId: string;
+  scriptName: string;
+  dbName: string;
+  mcpUrl: string;
+}
+
+const DEFAULT_NATIVE_FIELDS: NativeFields = {
+  clientId: '',
+  accountId: '',
+  scriptName: 'perkules',
+  dbName: '',
+  mcpUrl: 'https://perkules.coloradostartups.workers.dev/mcp',
+};
+
+export function renderDesktopHtml(state: QuestState, nativeFields: NativeFields = DEFAULT_NATIVE_FIELDS): string {
   const xp = computeEarnedXp(state);
   const pct = computeProgressPct(state);
   const hydraDone = isHydraDefeated(state.hydra);
@@ -110,8 +126,55 @@ export function renderDesktopHtml(state: QuestState): string {
       </div>
     </section>
 
+    <section class="panel panel--native" aria-label="Native Tauri Bridge Actions">
+      <h2>Cloudflare Edge &amp; 13-AI Desktop Actions</h2>
+      <div class="fields">
+        <label>Cloudflare OAuth Client ID
+          <input type="text" data-native="clientId" value="${esc(nativeFields.clientId)}" placeholder="PERKULES_CF_CLIENT_ID" />
+        </label>
+        <label>Cloudflare Account ID (32-hex)
+          <input type="text" data-native="accountId" value="${esc(nativeFields.accountId)}" placeholder="0123456789abcdef0123456789abcdef" />
+        </label>
+        <label>Worker Script Name
+          <input type="text" data-native="scriptName" value="${esc(nativeFields.scriptName)}" />
+        </label>
+        <label>D1 Database Name (blank reuses existing DB)
+          <input type="text" data-native="dbName" value="${esc(nativeFields.dbName)}" placeholder="auto or perkules-db" />
+        </label>
+        <label>Remote /mcp URL (13+ AI Export)
+          <input type="url" data-native="mcpUrl" value="${esc(nativeFields.mcpUrl)}" />
+        </label>
+      </div>
+      <div class="native-actions">
+        <button type="button" class="btn" data-action="native-blueprint">Preview Blueprint YAML</button>
+        <button type="button" class="btn" data-action="native-pkce">Sign In to Cloudflare (PKCE)</button>
+        <button type="button" class="btn btn--primary" data-action="native-deploy">Deploy $0 Worker + D1</button>
+        <button type="button" class="btn" data-action="native-bundle">Generate 13-AI Bundles</button>
+      </div>
+      <pre class="native-log" id="native-bridge-output" aria-live="polite"></pre>
+    </section>
+
     <section class="grid">${laborCards}</section>
   </main>`;
+}
+
+export function formatClientBundleOutput(
+  items: readonly { id: string; name?: string; filename: string; content: string }[]
+): string {
+  const header = `Generated ${items.length} AI Desktop configs (copy into client settings):`;
+  const sections = items.map((item) => `=== ${item.name ?? item.id} (${item.filename}) ===\n${item.content.trimEnd()}`);
+  return [header, ...sections].join('\n\n');
+}
+
+export async function invokeTauri<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  const host = globalThis as {
+    __TAURI__?: { core?: { invoke?: <R>(command: string, payload: Record<string, unknown>) => Promise<R> } };
+  };
+  const invoke = host.__TAURI__?.core?.invoke;
+  if (typeof invoke !== 'function') {
+    throw new Error('Native Tauri runtime unavailable outside packaged desktop app');
+  }
+  return invoke<T>(cmd, args);
 }
 
 export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = createInitialQuestState()): {
@@ -119,8 +182,19 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
   setState: (next: QuestState) => void;
 } {
   let state = initial;
+  const nativeFields: NativeFields = { ...DEFAULT_NATIVE_FIELDS };
+  const setNativeOutput = (text: string): void => {
+    const pre = root.querySelector<HTMLElement>('#native-bridge-output');
+    if (pre) pre.textContent = text;
+  };
+  const readNativeInput = (name: keyof NativeFields, fallback = ''): string => {
+    const el = root.querySelector<HTMLInputElement>(`[data-native="${name}"]`);
+    const val = (el?.value ?? nativeFields[name]).trim();
+    nativeFields[name] = val || fallback;
+    return nativeFields[name];
+  };
   const paint = (): void => {
-    root.innerHTML = renderDesktopHtml(state);
+    root.innerHTML = renderDesktopHtml(state, nativeFields);
   };
   paint();
 
@@ -153,13 +227,54 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
           state = severHydraHead(state, head, !state.hydra[head]);
           paint();
         }
+      } else if (action === 'native-blueprint') {
+        void invokeTauri<string>('preview_blueprint_command', {
+          draft: {
+            community: state.draft.communityName,
+            topic: state.draft.topic,
+            vault_mode: state.draft.vaultMode,
+          },
+        })
+          .then((yaml) => setNativeOutput(yaml))
+          .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
+      } else if (action === 'native-pkce') {
+        const clientId = readNativeInput('clientId');
+        void invokeTauri<Array<{ id: string; name: string }>>('start_cloudflare_pkce', { clientId })
+          .then((accounts) => setNativeOutput(`Connected accounts: ${accounts.map((a) => `${a.name} (${a.id})`).join(', ')}`))
+          .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
+      } else if (action === 'native-deploy') {
+        const accountId = readNativeInput('accountId');
+        const scriptName = readNativeInput('scriptName', 'perkules');
+        const dbName = readNativeInput('dbName');
+        void invokeTauri<string>('deploy_perkules_worker', {
+          accountId,
+          scriptName,
+          d1DatabaseName: dbName || null,
+          workerJsOverride: null,
+        })
+          .then((liveUrl) => setNativeOutput(`Deployed $0 Edge Worker + D1 at ${liveUrl}`))
+          .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
+      } else if (action === 'native-bundle') {
+        const mcpUrl = readNativeInput('mcpUrl', 'https://perkules.coloradostartups.workers.dev/mcp');
+        void invokeTauri<Array<{ id: string; name: string; filename: string; content: string }>>('generate_ai_bundle_command', {
+          mcpUrl,
+          slug: state.draft.slug,
+        })
+          .then((items) => setNativeOutput(formatClientBundleOutput(items)))
+          .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
       }
     });
 
     const handleFieldEvent = (ev: Event): void => {
       const el = ev.target as HTMLInputElement | HTMLSelectElement | null;
-      const field = el?.dataset.field;
-      if (!field || !el) return;
+      if (!el) return;
+      const nativeKey = el.dataset.native as keyof NativeFields | undefined;
+      if (nativeKey && nativeKey in nativeFields) {
+        nativeFields[nativeKey] = el.value;
+        return;
+      }
+      const field = el.dataset.field;
+      if (!field) return;
       if (field === 'communityName') state = updateBlueprintDraft(state, { communityName: el.value });
       else if (field === 'topic') state = updateBlueprintDraft(state, { topic: el.value });
       else if (field === 'vaultMode') state = updateBlueprintDraft(state, { vaultMode: el.value === 'count' ? 'count' : 'dollar' });
