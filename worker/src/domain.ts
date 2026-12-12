@@ -12,12 +12,17 @@ export const CO_BRAND_LINE = 'Powered by Perkules on Cloudflare Free Edge';
 export const SLUG_RE = /^[a-z0-9][a-z0-9_-]*$/;
 
 export const ALLOWED_AI_CLIENTS = Object.freeze([
+  'ChatGPT / Codex',
   'Claude Desktop',
-  'Gemini',
-  'GitHub Copilot CLI',
   'Microsoft 365 Copilot',
+  'GitHub Copilot',
+  'Gemini CLI',
   'Antigravity',
+  'Grok Build',
+  'Devin',
   'OpenCode',
+  'LM Studio',
+  'AnythingLLM',
   'Goose',
   'Zed',
 ]);

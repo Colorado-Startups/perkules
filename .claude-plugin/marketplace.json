@@ -1,0 +1,15 @@
+{
+  "name": "perkules",
+  "description": "Open-source topic-first perks hub, gamified 5-Labor setup, and dual-spec MCP server.",
+  "owner": {
+    "name": "Colorado Startups",
+    "url": "https://github.com/Colorado-Startups/perkules"
+  },
+  "plugins": [
+    {
+      "name": "perkules",
+      "source": "./plugins/perkules",
+      "description": "Topic-first perks catalog, trap inspector, and Savings Vault MCP skill."
+    }
+  ]
+}
