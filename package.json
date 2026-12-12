@@ -12,7 +12,7 @@
     "checks": "node tools/checks.ts",
     "checks:self-test": "node tools/checks.ts --self-test",
     "typecheck": "tsc --noEmit",
-    "test": "node --test worker/test/*.test.mjs"
+    "test": "node --test worker/test/*.test.ts"
   },
   "dependencies": {},
   "devDependencies": {

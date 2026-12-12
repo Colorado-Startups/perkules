@@ -1,21 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Core Perkules domain model, eligibility matcher, trap inspector, public code redaction, and HMAC guards.
+// Core Perkules domain model, topic-agnostic eligibility matcher, trap inspector, public code redaction, and HMAC guards.
 
-export type PerkBucket = 'incorporated' | 'funded_or_partner' | 'sponsor_exclusive';
-export type PerkCategory =
-  | 'cloud-gpu'
-  | 'dev-tools'
-  | 'ai-inference'
-  | 'design-productivity'
-  | 'finance-legal'
-  | 'analytics'
-  | 'security'
-  | 'other';
+export type PerkBucket = string;
+export type PerkCategory = string;
+export type VaultMode = 'dollar' | 'count';
 export type MatchVerdict = 'yes' | 'check' | 'no';
 
-export const SERVICE_VERSION = '0.1.0';
+export const SERVICE_VERSION = '0.2.0';
 export const MAX_BODY_BYTES = 64 * 1024;
 export const CO_BRAND_LINE = 'Powered by Perkules on Cloudflare Free Edge';
+export const SLUG_RE = /^[a-z0-9][a-z0-9_-]*$/;
 
 export const ALLOWED_AI_CLIENTS = Object.freeze([
   'Claude Desktop',
@@ -28,12 +22,29 @@ export const ALLOWED_AI_CLIENTS = Object.freeze([
   'Zed',
 ]);
 
-export const SAVINGS_TIERS = Object.freeze([
-  { id: 'scout', name: 'Perk Scout', minUsd: 0 },
-  { id: 'builder', name: 'Stack Builder', minUsd: 5_000 },
-  { id: 'powerhouse', name: 'Credit Powerhouse', minUsd: 25_000 },
-  { id: 'titan', name: 'Treasury Titan', minUsd: 100_000 },
-] as const);
+export interface SavingsTier {
+  readonly id: string;
+  readonly name: string;
+  readonly minUsd: number;
+  readonly minCount: number;
+}
+
+export const SAVINGS_TIERS: readonly SavingsTier[] = Object.freeze([
+  { id: 'scout', name: 'Perk Scout', minUsd: 0, minCount: 0 },
+  { id: 'builder', name: 'Stack Builder', minUsd: 5_000, minCount: 5 },
+  { id: 'powerhouse', name: 'Credit Powerhouse', minUsd: 25_000, minCount: 10 },
+  { id: 'titan', name: 'Treasury Titan', minUsd: 100_000, minCount: 20 },
+]);
+
+export interface HubConfig {
+  readonly topic: string;
+  readonly hubName: string;
+  readonly vaultMode: VaultMode;
+  readonly buckets: readonly { id: string; label: string; requiresMembership?: boolean }[];
+  readonly categories: readonly { id: string; label: string }[];
+  readonly tiers: readonly SavingsTier[];
+  readonly updatedAt: string;
+}
 
 export interface PerkEligibility {
   incorporatedRequired: boolean;
@@ -46,6 +57,7 @@ export interface PerkTraps {
   cardRequired: boolean | null;
   overage: string;
   expiry: string;
+  trainsOnData?: boolean | null;
   notes: readonly string[];
 }
 
@@ -57,7 +69,16 @@ export interface RawPerkRecord {
   category: PerkCategory;
   credit_first_usd: number | null;
   credit_max_usd: number | null;
+  credit_first_computed?: number | boolean;
+  credit_max_computed?: number | boolean;
+  amount_note?: string;
   summary: string;
+  covers_json?: string;
+  requirements_json?: string;
+  apply_steps_json?: string;
+  funding_rule?: string;
+  term?: string | null;
+  tags_json?: string;
   eligibility_json: string;
   traps_json: string;
   apply_url: string;
@@ -76,7 +97,16 @@ export interface PublicPerk {
   category: PerkCategory;
   creditFirstUsd: number | null;
   creditMaxUsd: number | null;
+  creditFirstComputed: boolean;
+  creditMaxComputed: boolean;
+  amountNote: string;
   summary: string;
+  covers: readonly string[];
+  requirements: readonly string[];
+  applySteps: readonly string[];
+  fundingRule: string;
+  term: string | null;
+  tags: readonly string[];
   eligibility: PerkEligibility;
   traps: PerkTraps;
   applyUrl: string;
@@ -99,12 +129,22 @@ export interface PerkMatchResult {
   reasons: readonly string[];
 }
 
-export function safeJsonParse<T>(raw: string, fallback: T): T {
+export function isValidSlug(raw: unknown): raw is string {
+  return typeof raw === 'string' && SLUG_RE.test(raw) && raw.length <= 64;
+}
+
+export function safeJsonParse<T>(raw: string | undefined, fallback: T): T {
+  if (!raw) return fallback;
   try {
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
   }
+}
+
+function normalizeStringArray(raw: string | undefined): readonly string[] {
+  const parsed = safeJsonParse<unknown>(raw, []);
+  return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
 }
 
 export function normalizeEligibility(raw: string): PerkEligibility {
@@ -123,6 +163,7 @@ export function normalizeTraps(raw: string): PerkTraps {
     cardRequired: typeof parsed.cardRequired === 'boolean' ? parsed.cardRequired : null,
     overage: typeof parsed.overage === 'string' ? parsed.overage : 'unknown',
     expiry: typeof parsed.expiry === 'string' ? parsed.expiry : 'See provider source terms.',
+    trainsOnData: typeof parsed.trainsOnData === 'boolean' ? parsed.trainsOnData : null,
     notes: Array.isArray(parsed.notes) ? parsed.notes.filter((n): n is string => typeof n === 'string') : [],
   };
 }
@@ -135,6 +176,7 @@ export function normalizeTraps(raw: string): PerkTraps {
 export function redactForPublic(raw: RawPerkRecord, includeExclusiveCode = false): PublicPerk {
   const isExclusive = Boolean(raw.is_exclusive);
   const canExposeCode = includeExclusiveCode && isExclusive && Boolean(raw.redemption_code);
+  const eligibility = normalizeEligibility(raw.eligibility_json);
   return {
     id: raw.id,
     provider: raw.provider,
@@ -143,8 +185,17 @@ export function redactForPublic(raw: RawPerkRecord, includeExclusiveCode = false
     category: raw.category,
     creditFirstUsd: raw.credit_first_usd ?? null,
     creditMaxUsd: raw.credit_max_usd ?? null,
+    creditFirstComputed: Boolean(raw.credit_first_computed),
+    creditMaxComputed: Boolean(raw.credit_max_computed),
+    amountNote: typeof raw.amount_note === 'string' ? raw.amount_note : '',
     summary: raw.summary,
-    eligibility: normalizeEligibility(raw.eligibility_json),
+    covers: normalizeStringArray(raw.covers_json),
+    requirements: normalizeStringArray(raw.requirements_json),
+    applySteps: normalizeStringArray(raw.apply_steps_json),
+    fundingRule: typeof raw.funding_rule === 'string' && raw.funding_rule ? raw.funding_rule : eligibility.fundingRule,
+    term: typeof raw.term === 'string' ? raw.term : null,
+    tags: normalizeStringArray(raw.tags_json),
+    eligibility,
     traps: normalizeTraps(raw.traps_json),
     applyUrl: raw.apply_url,
     sourceUrl: raw.source_url,
@@ -163,6 +214,9 @@ export function detectTraps(perk: Pick<PublicPerk, 'traps' | 'isExclusive' | 'ch
     warnings.push('Bills overage to card automatically after credits expire.');
   } else if (perk.traps.overage === 'unknown') {
     warnings.push('Overage behavior unconfirmed; check provider billing rules.');
+  }
+  if (perk.traps.trainsOnData === true) {
+    warnings.push('Provider terms indicate data may be used for model training unless opted out.');
   }
   if (perk.traps.expiry) {
     warnings.push(`Expiry: ${perk.traps.expiry}`);
@@ -194,11 +248,17 @@ export function matchPerk(perk: PublicPerk, profile: CompanyMatchProfile): PerkM
     reasons.push('Needs a qualifying partner, accelerator, or investor affiliation.');
     return { perk, verdict: 'check', reasons };
   }
-  reasons.push('Matches baseline incorporation, age, and access gates.');
+  reasons.push('Matches baseline eligibility and access gates.');
   return { perk, verdict: 'yes', reasons };
 }
 
-export function computeSavingsVault(perks: readonly PublicPerk[], profile: CompanyMatchProfile) {
+export function computeSavingsVault(
+  perks: readonly PublicPerk[],
+  profile: CompanyMatchProfile,
+  options: { vaultMode?: VaultMode; tiers?: readonly SavingsTier[] } = {}
+) {
+  const vaultMode: VaultMode = options.vaultMode ?? 'dollar';
+  const tiers = options.tiers && options.tiers.length > 0 ? options.tiers : SAVINGS_TIERS;
   const results = perks.map((perk) => matchPerk(perk, profile));
   const matched = results.filter((r) => r.verdict === 'yes');
   const checkNeeded = results.filter((r) => r.verdict === 'check');
@@ -206,12 +266,15 @@ export function computeSavingsVault(perks: readonly PublicPerk[], profile: Compa
   const potentialMaxUsd =
     eligibleMaxUsd + checkNeeded.reduce((sum, r) => sum + (r.perk.creditMaxUsd ?? 0), 0);
 
-  let tier = SAVINGS_TIERS[0];
-  for (const candidate of SAVINGS_TIERS) {
-    if (eligibleMaxUsd >= candidate.minUsd) tier = candidate;
+  let tier: SavingsTier = tiers[0] ?? SAVINGS_TIERS[0]!;
+  for (const candidate of tiers) {
+    const score = vaultMode === 'count' ? matched.length : eligibleMaxUsd;
+    const threshold = vaultMode === 'count' ? candidate.minCount : candidate.minUsd;
+    if (score >= threshold) tier = candidate;
   }
 
   return {
+    vaultMode,
     tier,
     matchedCount: matched.length,
     checkCount: checkNeeded.length,

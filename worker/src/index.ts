@@ -3,15 +3,14 @@
 
 import {
   CO_BRAND_LINE,
-  type PerkBucket,
-  type PerkCategory,
   SERVICE_VERSION,
   computeSavingsVault,
   isValidSafeHttpsUrl,
+  isValidSlug,
   readBoundedText,
   verifyHmacSha256,
 } from './domain.ts';
-import { getPerk, listPerks, upsertPerk, type WorkerEnv } from './db.ts';
+import { getHubConfig, getPerk, listPerks, upsertHubConfig, upsertPerk, type WorkerEnv } from './db.ts';
 import { renderHomePage, renderPerkDetailPage } from './html.ts';
 import { buildMcpCard, handleMcpPost } from './mcp.ts';
 
@@ -64,13 +63,20 @@ async function handleMatchPost(request: Request, env: WorkerEnv): Promise<Respon
     );
   }
 
-  const perks = await listPerks(env.DB, { includeExclusiveCode: false });
-  const vault = computeSavingsVault(perks, {
-    incorporated: parsed.incorporated,
-    companyAgeYears: parsed.companyAgeYears,
-    hasPartnerOrFunding: parsed.hasPartnerOrFunding,
-    memberVerified: false,
-  });
+  const [perks, hubConfig] = await Promise.all([
+    listPerks(env.DB, { includeExclusiveCode: false }),
+    getHubConfig(env.DB, env),
+  ]);
+  const vault = computeSavingsVault(
+    perks,
+    {
+      incorporated: parsed.incorporated,
+      companyAgeYears: parsed.companyAgeYears,
+      hasPartnerOrFunding: parsed.hasPartnerOrFunding,
+      memberVerified: false,
+    },
+    { vaultMode: hubConfig.vaultMode, tiers: hubConfig.tiers }
+  );
   return jsonResponse(vault, 200);
 }
 
@@ -92,41 +98,60 @@ async function handleSyncWebhook(request: Request, env: WorkerEnv): Promise<Resp
     return jsonResponse({ error: 'invalid_json' }, 400);
   }
 
-  const bucket = payload.bucket as PerkBucket;
-  const category = payload.category as PerkCategory;
+  if (payload.hubConfig && typeof payload.hubConfig === 'object' && !Array.isArray(payload.hubConfig)) {
+    const hc = payload.hubConfig as Record<string, unknown>;
+    const existing = await getHubConfig(env.DB, env);
+    await upsertHubConfig(env.DB, {
+      topic: typeof hc.topic === 'string' ? hc.topic.trim() : existing.topic,
+      hubName: typeof hc.hubName === 'string' && hc.hubName.trim() ? hc.hubName.trim() : existing.hubName,
+      vaultMode: hc.vaultMode === 'count' ? 'count' : hc.vaultMode === 'dollar' ? 'dollar' : existing.vaultMode,
+      buckets: Array.isArray(hc.buckets) ? hc.buckets : existing.buckets,
+      categories: Array.isArray(hc.categories) ? hc.categories : existing.categories,
+      tiers: Array.isArray(hc.tiers) && hc.tiers.length > 0 ? hc.tiers : existing.tiers,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    });
+    if (!payload.id) {
+      return jsonResponse({ status: 'hub_config_updated' }, 200);
+    }
+  }
+
   if (
-    typeof payload.id !== 'string' ||
-    !payload.id.trim() ||
+    !isValidSlug(typeof payload.id === 'string' ? payload.id.trim() : '') ||
     typeof payload.provider !== 'string' ||
     !payload.provider.trim() ||
     typeof payload.program !== 'string' ||
     !payload.program.trim() ||
-    !['incorporated', 'funded_or_partner', 'sponsor_exclusive'].includes(bucket) ||
-    ![
-      'cloud-gpu',
-      'dev-tools',
-      'ai-inference',
-      'design-productivity',
-      'finance-legal',
-      'analytics',
-      'security',
-      'other',
-    ].includes(category) ||
+    !isValidSlug(typeof payload.bucket === 'string' ? payload.bucket.trim() : '') ||
+    !isValidSlug(typeof payload.category === 'string' ? payload.category.trim() : '') ||
     !isValidSafeHttpsUrl(payload.applyUrl) ||
     !isValidSafeHttpsUrl(payload.sourceUrl)
   ) {
     return jsonResponse({ error: 'invalid_perk_payload' }, 400);
   }
 
+  const id = (payload.id as string).trim();
   await upsertPerk(env.DB, {
-    id: payload.id.trim(),
+    id,
     provider: payload.provider.trim(),
     program: payload.program.trim(),
-    bucket,
-    category,
+    bucket: (payload.bucket as string).trim(),
+    category: (payload.category as string).trim(),
     creditFirstUsd: typeof payload.creditFirstUsd === 'number' ? payload.creditFirstUsd : null,
     creditMaxUsd: typeof payload.creditMaxUsd === 'number' ? payload.creditMaxUsd : null,
+    creditFirstComputed: Boolean(payload.creditFirstComputed),
+    creditMaxComputed: Boolean(payload.creditMaxComputed),
+    amountNote: typeof payload.amountNote === 'string' ? payload.amountNote.trim() : '',
     summary: typeof payload.summary === 'string' ? payload.summary.trim() : '',
+    covers: Array.isArray(payload.covers) ? payload.covers.filter((v): v is string => typeof v === 'string') : [],
+    requirements: Array.isArray(payload.requirements)
+      ? payload.requirements.filter((v): v is string => typeof v === 'string')
+      : [],
+    applySteps: Array.isArray(payload.applySteps)
+      ? payload.applySteps.filter((v): v is string => typeof v === 'string')
+      : [],
+    fundingRule: typeof payload.fundingRule === 'string' ? payload.fundingRule.trim() : 'none',
+    term: typeof payload.term === 'string' ? payload.term.trim() : null,
+    tags: Array.isArray(payload.tags) ? payload.tags.filter((v): v is string => typeof v === 'string') : [],
     eligibilityJson: JSON.stringify(payload.eligibility ?? {}),
     trapsJson: JSON.stringify(payload.traps ?? {}),
     applyUrl: payload.applyUrl,
@@ -137,15 +162,22 @@ async function handleSyncWebhook(request: Request, env: WorkerEnv): Promise<Resp
     active: payload.active === undefined ? true : Boolean(payload.active),
   });
 
-  return jsonResponse({ status: 'upserted', id: payload.id.trim() }, 200);
+  return jsonResponse({ status: 'upserted', id }, 200);
 }
 
 export async function handleRequest(request: Request, env: WorkerEnv): Promise<Response> {
   const url = new URL(request.url);
-  const communityName = env.COMMUNITY_NAME || 'Colorado Startups';
+  const hubConfig = await getHubConfig(env.DB, env);
+  const communityName = hubConfig.hubName;
 
   if (request.method === 'GET' && url.pathname === '/health') {
-    return jsonResponse({ ok: true, service: 'perkules', version: SERVICE_VERSION, coBrand: CO_BRAND_LINE });
+    return jsonResponse({
+      ok: true,
+      service: 'perkules',
+      version: SERVICE_VERSION,
+      topic: hubConfig.topic,
+      coBrand: CO_BRAND_LINE,
+    });
   }
 
   if (url.pathname === '/mcp') {
@@ -160,7 +192,7 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
       category: url.searchParams.get('category') ?? undefined,
       includeExclusiveCode: false,
     });
-    return jsonResponse({ community: communityName, perks });
+    return jsonResponse({ community: communityName, topic: hubConfig.topic, perks });
   }
 
   if (request.method === 'POST' && url.pathname === '/api/match') {
@@ -175,7 +207,17 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
     const bucket = url.searchParams.get('bucket') ?? undefined;
     const category = url.searchParams.get('category') ?? undefined;
     const perks = await listPerks(env.DB, { bucket, category, includeExclusiveCode: false });
-    return htmlResponse(renderHomePage({ communityName, perks, activeBucket: bucket }));
+    return htmlResponse(
+      renderHomePage({
+        communityName,
+        topic: hubConfig.topic,
+        vaultMode: hubConfig.vaultMode,
+        tiers: hubConfig.tiers,
+        perks,
+        activeBucket: bucket,
+        activeCategory: category,
+      })
+    );
   }
 
   if (request.method === 'GET' && url.pathname.startsWith('/perks/')) {
