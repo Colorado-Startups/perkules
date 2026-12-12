@@ -23,18 +23,13 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [
-    {
-      "binding": "MEDIA",
-      "bucket_name": "perkules-media"
-    }
-  ],
-  // Non-secret runtime config only.
+  // Cardless $0 Cloudflare Free Tier ready (Workers + D1 only; no R2 credit-card gate).
   // Provision secrets via `wrangler secret put`:
   //   SYNC_WEBHOOK_SECRET
   //   MEMBER_PASSCODE_HMAC_KEY
   "vars": {
-    "COMMUNITY_NAME": "Colorado Startups",
+    "COMMUNITY_NAME": "Community Perks Hub",
+    "HUB_TOPIC": "",
     "SITE_URL": "https://perks.example.org",
     "MEMBER_GATE_MODE": "email_domain",
     "ALLOWED_MEMBER_DOMAINS": "",
