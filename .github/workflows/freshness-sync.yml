@@ -1,0 +1,47 @@
+name: freshness-sync
+
+on:
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freshness:
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Run script self-tests and unit tests
+        run: |
+          node scripts/discover_verify.ts --self-test
+          node scripts/freshness.ts --self-test
+          node scripts/sync_d1.ts --self-test
+          node --test scripts/test/*.test.ts
+      - name: Verify live catalog and sync when configured
+        env:
+          CATALOG_PATH: ${{ vars.PERKS_CATALOG_PATH }}
+          PERKULES_SITE_URL: ${{ vars.PERKULES_SITE_URL }}
+          SYNC_WEBHOOK_SECRET: ${{ secrets.SYNC_WEBHOOK_SECRET }}
+        run: |
+          CATALOG="${CATALOG_PATH:-catalog/perks.json}"
+          if [ -f "$CATALOG" ]; then
+            node scripts/discover_verify.ts "$CATALOG"
+            node scripts/freshness.ts "$CATALOG"
+            if [ -n "$PERKULES_SITE_URL" ] && [ -n "$SYNC_WEBHOOK_SECRET" ]; then
+              node scripts/sync_d1.ts "$CATALOG"
+            elif [ -n "$PERKULES_SITE_URL" ]; then
+              node scripts/sync_d1.ts "$CATALOG" --dry-run
+            fi
+          else
+            echo "No community catalog found at $CATALOG; template repo checks passed."
+          fi

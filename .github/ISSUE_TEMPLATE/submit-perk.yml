@@ -1,0 +1,53 @@
+name: Submit Perk or Community Offer
+description: Propose a verified first-party perk or community sponsor offer for this Perkules hub.
+title: "[Perk] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: id
+    attributes:
+      label: Lowercase Perk Slug
+      description: Lowercase letters, numbers, hyphens, or underscores only.
+      placeholder: cloudflare-startups
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider Name
+      placeholder: Cloudflare
+    validations:
+      required: true
+  - type: input
+    id: program
+    attributes:
+      label: Program or Offer Title
+      placeholder: Cloudflare for Startups
+    validations:
+      required: true
+  - type: input
+    id: bucket
+    attributes:
+      label: Bucket Slug
+      description: Match a bucket from blueprints/perkules.yaml (e.g. open-source, incorporated, sponsor_exclusive).
+    validations:
+      required: true
+  - type: input
+    id: apply_url
+    attributes:
+      label: Apply URL (https:// only)
+    validations:
+      required: true
+  - type: input
+    id: source_url
+    attributes:
+      label: First-Party Source URL (https:// only)
+    validations:
+      required: true
+  - type: textarea
+    id: traps
+    attributes:
+      label: Trap Disclosure (Card required, overage billing, expiry, data training)
+      placeholder: Credit card required; credits expire after 12 months; never paste private redemption codes here.
+    validations:
+      required: true
