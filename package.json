@@ -12,8 +12,9 @@
     "checks": "node tools/checks.ts",
     "checks:self-test": "node tools/checks.ts --self-test",
     "typecheck": "tsc --noEmit",
+    "build:desktop": "node scripts/build-desktop.ts",
     "test": "node --test worker/test/*.test.ts scripts/test/*.test.ts mcp/test/*.test.ts desktop/test/*.test.ts",
-    "scripts:self-test": "node scripts/discover_verify.ts --self-test && node scripts/freshness.ts --self-test && node scripts/sync_d1.ts --self-test && node mcp/setup-server.ts --self-test && node scripts/build-mcp-bundles.ts --self-test"
+    "scripts:self-test": "node scripts/discover_verify.ts --self-test && node scripts/freshness.ts --self-test && node scripts/sync_d1.ts --self-test && node mcp/setup-server.ts --self-test && node scripts/build-mcp-bundles.ts --self-test && node scripts/build-desktop.ts --self-test"
   },
   "dependencies": {},
   "devDependencies": {

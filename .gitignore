@@ -1,6 +1,7 @@
 # Dependencies and build artifacts
 node_modules/
 dist/
+desktop/ui/
 coverage/
 
 # Local Wrangler and environment secrets

@@ -74,3 +74,45 @@ test('Reversible reset clears downstream labors while preserving Endowed L0, and
   assert.equal(state.completed.L2, false);
   assert.equal(computeEarnedXp(state), 200);
 });
+
+test('Prerequisite enforcement, Hydra audit revocation, invalid reset guard, and XSS/CSP safety', () => {
+  let state = createInitialQuestState({
+    communityName: 'Evil <script>alert(1)</script> Hub',
+    topic: '" onerror="alert(2)',
+  });
+
+  // L2, L3, L5 cannot bypass L1..L4 prerequisites.
+  state = completeLabor(state, 'L2');
+  assert.equal(state.completed.L2, false);
+  state = severHydraHead(state, 'cardTrapSevered', true);
+  state = severHydraHead(state, 'httpsFreshnessSevered', true);
+  state = severHydraHead(state, 'zeroLeakProbeSevered', true);
+  assert.equal(state.completed.L4, false);
+  assert.equal(state.aegisSealUnlocked, false);
+
+  // Advance legitimately L1 -> L5.
+  state = completeLabor(state, 'L1');
+  state = completeLabor(state, 'L2');
+  state = completeLabor(state, 'L3');
+  state = severHydraHead(state, 'cardTrapSevered', true);
+  state = completeLabor(state, 'L5');
+  assert.equal(state.aegisSealUnlocked, true);
+  assert.equal(state.treasuryTitanCrowned, true);
+
+  // Failing/untoggling one Hydra head revokes L4, L5, Aegis Seal, and Treasury Titan.
+  state = severHydraHead(state, 'zeroLeakProbeSevered', false);
+  assert.equal(state.completed.L4, false);
+  assert.equal(state.completed.L5, false);
+  assert.equal(state.aegisSealUnlocked, false);
+  assert.equal(state.treasuryTitanCrowned, false);
+
+  // Invalid reset target does not mutate state.
+  const beforeInvalidReset = state;
+  assert.equal(resetFromLabor(beforeInvalidReset, 'L0' as unknown as 'L1'), beforeInvalidReset);
+
+  // XSS escaping and CSP style-src 'self' compliance (zero inline style attributes or script tags).
+  const html = renderDesktopHtml(state);
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(!html.includes('style="'));
+});

@@ -171,7 +171,23 @@ export function updateBlueprintDraft(state: QuestState, patch: Partial<HubBluepr
   };
 }
 
+const LABOR_ORDER: readonly LaborId[] = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5'];
+
 export function completeLabor(state: QuestState, laborId: LaborId): QuestState {
+  const def = LABORS.find((l) => l.id === laborId);
+  if (!def) return state;
+
+  const orderIdx = LABOR_ORDER.indexOf(laborId);
+  if (orderIdx > 0) {
+    const prevId = LABOR_ORDER[orderIdx - 1]!;
+    if (!state.completed[prevId]) {
+      return {
+        ...state,
+        lastAuditMessage: `Complete ${prevId} before marking ${laborId} complete.`,
+      };
+    }
+  }
+
   if (laborId === 'L1') {
     if (!state.draft.topic.trim() || !state.draft.communityName.trim()) {
       return {
@@ -186,7 +202,7 @@ export function completeLabor(state: QuestState, laborId: LaborId): QuestState {
       lastAuditMessage: 'Cannot unlock Aegis Seal yet: sever all 3 Hydra Boss heads first.',
     };
   }
-  if (laborId === 'L5' && !state.aegisSealUnlocked) {
+  if (laborId === 'L5' && (!state.completed.L4 || !isHydraDefeated(state.hydra) || !state.aegisSealUnlocked)) {
     return {
       ...state,
       lastAuditMessage: 'Complete Labor 4 (Aegis Seal) before crowning Treasury Titan.',
@@ -194,9 +210,10 @@ export function completeLabor(state: QuestState, laborId: LaborId): QuestState {
   }
 
   const nextCompleted = { ...state.completed, [laborId]: true };
-  const aegisSealUnlocked = state.aegisSealUnlocked || (laborId === 'L4' && isHydraDefeated(state.hydra));
-  const treasuryTitanCrowned = state.treasuryTitanCrowned || laborId === 'L5';
-  const def = LABORS.find((l) => l.id === laborId)!;
+  const aegisSealUnlocked =
+    state.aegisSealUnlocked || (laborId === 'L4' && isHydraDefeated(state.hydra) && state.completed.L3);
+  const treasuryTitanCrowned =
+    state.treasuryTitanCrowned || (laborId === 'L5' && nextCompleted.L4 && isHydraDefeated(state.hydra));
 
   return {
     ...state,
@@ -209,21 +226,34 @@ export function completeLabor(state: QuestState, laborId: LaborId): QuestState {
 
 export function severHydraHead(state: QuestState, head: keyof HydraHeads, passed: boolean): QuestState {
   const hydra: HydraHeads = { ...state.hydra, [head]: passed };
-  if (isHydraDefeated(hydra)) {
+  if (!isHydraDefeated(hydra)) {
     return {
       ...state,
       hydra,
-      completed: { ...state.completed, L4: true },
-      aegisSealUnlocked: true,
-      lastAuditMessage: 'All 3 Hydra Boss heads severed! Aegis Seal unlocked (+150 XP).',
+      completed: { ...state.completed, L4: false, L5: false },
+      aegisSealUnlocked: false,
+      treasuryTitanCrowned: false,
+      lastAuditMessage: passed
+        ? `Severed ${head}. Complete remaining boss audits to unlock Aegis Seal.`
+        : `Audit failed for ${head}; fix before severing.`,
+    };
+  }
+  if (!state.completed.L3) {
+    return {
+      ...state,
+      hydra,
+      completed: { ...state.completed, L4: false, L5: false },
+      aegisSealUnlocked: false,
+      treasuryTitanCrowned: false,
+      lastAuditMessage: 'All 3 Hydra heads audited. Complete L1 to L3 before unlocking Aegis Seal.',
     };
   }
   return {
     ...state,
     hydra,
-    lastAuditMessage: passed
-      ? `Severed ${head}. Complete remaining boss audits to unlock Aegis Seal.`
-      : `Audit failed for ${head}; fix before severing.`,
+    completed: { ...state.completed, L4: true },
+    aegisSealUnlocked: true,
+    lastAuditMessage: 'All 3 Hydra Boss heads severed! Aegis Seal unlocked (+150 XP).',
   };
 }
 
@@ -231,6 +261,7 @@ export function severHydraHead(state: QuestState, head: keyof HydraHeads, passed
 export function resetFromLabor(state: QuestState, from: Exclude<LaborId, 'L0'>): QuestState {
   const order: readonly LaborId[] = ['L1', 'L2', 'L3', 'L4', 'L5'];
   const startIdx = order.indexOf(from);
+  if (startIdx < 0) return state;
   const completed = { ...state.completed };
   for (let i = startIdx; i < order.length; i += 1) {
     completed[order[i]!] = false;

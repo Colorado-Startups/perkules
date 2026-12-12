@@ -66,7 +66,7 @@ export function renderDesktopHtml(state: QuestState): string {
           <strong>${xp} / ${TOTAL_XP} XP</strong>
           <span>${pct}%${state.treasuryTitanCrowned ? ' · Treasury Titan' : ''}</span>
         </div>
-        <div class="bar"><div class="bar__fill" style="width:${pct}%"></div></div>
+        <div class="bar"><progress class="bar__progress" max="100" value="${pct}">${pct}%</progress></div>
         <div class="mode-toggle" role="group" aria-label="Setup Track Mode">
           <button type="button" class="btn ${state.mode === 'guided' ? 'btn--active' : ''}" data-action="mode" data-mode="guided">Guided Campaign</button>
           <button type="button" class="btn ${state.mode === 'expert' ? 'btn--active' : ''}" data-action="mode" data-mode="expert">Expert Forge</button>
@@ -124,43 +124,49 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
   };
   paint();
 
-  root.addEventListener('click', (ev) => {
-    const target = ev.target as HTMLElement | null;
-    const btn = target?.closest<HTMLElement>('[data-action]');
-    if (!btn) return;
-    const action = btn.dataset.action;
-    if (action === 'mode') {
-      state = setSetupMode(state, btn.dataset.mode === 'expert' ? 'expert' : 'guided');
-      paint();
-    } else if (action === 'complete') {
-      const id = btn.dataset.id as LaborId | undefined;
-      if (id) {
-        state = completeLabor(state, id);
-        paint();
-      }
-    } else if (action === 'reset') {
-      const id = btn.dataset.id as Exclude<LaborId, 'L0'> | undefined;
-      if (id) {
-        state = resetFromLabor(state, id);
-        paint();
-      }
-    } else if (action === 'hydra') {
-      const head = btn.dataset.head as 'cardTrapSevered' | 'httpsFreshnessSevered' | 'zeroLeakProbeSevered' | undefined;
-      if (head) {
-        state = severHydraHead(state, head, !state.hydra[head]);
-        paint();
-      }
-    }
-  });
+  if (root.dataset.perkulesBound !== '1') {
+    root.dataset.perkulesBound = '1';
 
-  root.addEventListener('input', (ev) => {
-    const el = ev.target as HTMLInputElement | HTMLSelectElement | null;
-    const field = el?.dataset.field;
-    if (!field || !el) return;
-    if (field === 'communityName') state = updateBlueprintDraft(state, { communityName: el.value });
-    else if (field === 'topic') state = updateBlueprintDraft(state, { topic: el.value });
-    else if (field === 'vaultMode') state = updateBlueprintDraft(state, { vaultMode: el.value === 'count' ? 'count' : 'dollar' });
-  });
+    root.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement | null;
+      const btn = target?.closest<HTMLElement>('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'mode') {
+        state = setSetupMode(state, btn.dataset.mode === 'expert' ? 'expert' : 'guided');
+        paint();
+      } else if (action === 'complete') {
+        const id = btn.dataset.id as LaborId | undefined;
+        if (id) {
+          state = completeLabor(state, id);
+          paint();
+        }
+      } else if (action === 'reset') {
+        const id = btn.dataset.id as Exclude<LaborId, 'L0'> | undefined;
+        if (id) {
+          state = resetFromLabor(state, id);
+          paint();
+        }
+      } else if (action === 'hydra') {
+        const head = btn.dataset.head as 'cardTrapSevered' | 'httpsFreshnessSevered' | 'zeroLeakProbeSevered' | undefined;
+        if (head) {
+          state = severHydraHead(state, head, !state.hydra[head]);
+          paint();
+        }
+      }
+    });
+
+    const handleFieldEvent = (ev: Event): void => {
+      const el = ev.target as HTMLInputElement | HTMLSelectElement | null;
+      const field = el?.dataset.field;
+      if (!field || !el) return;
+      if (field === 'communityName') state = updateBlueprintDraft(state, { communityName: el.value });
+      else if (field === 'topic') state = updateBlueprintDraft(state, { topic: el.value });
+      else if (field === 'vaultMode') state = updateBlueprintDraft(state, { vaultMode: el.value === 'count' ? 'count' : 'dollar' });
+    };
+    root.addEventListener('input', handleFieldEvent);
+    root.addEventListener('change', handleFieldEvent);
+  }
 
   return {
     getState: () => state,
