@@ -25,6 +25,7 @@
     "tools/**/*.ts",
     "worker/**/*.ts",
     "scripts/**/*.ts",
-    "mcp/**/*.ts"
+    "mcp/**/*.ts",
+    "desktop/**/*.ts"
   ]
 }
