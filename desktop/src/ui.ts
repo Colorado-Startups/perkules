@@ -159,7 +159,7 @@ export function renderDesktopHtml(state: QuestState, nativeFields: NativeFields 
 }
 
 export function formatClientBundleOutput(
-  items: readonly Array<{ id: string; name?: string; filename: string; content: string }>
+  items: readonly { id: string; name?: string; filename: string; content: string }[]
 ): string {
   const header = `Generated ${items.length} AI Desktop configs (copy into client settings):`;
   const sections = items.map((item) => `=== ${item.name ?? item.id} (${item.filename}) ===\n${item.content.trimEnd()}`);
