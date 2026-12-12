@@ -20,7 +20,8 @@ echo "$sum  $w/gl.tgz" | sha256sum -c - >/dev/null ||
   { echo "secret scan: could not verify: the gitleaks checksum does not match (infrastructure)" >&2; exit 2; }
 tar -xzf "$w/gl.tgz" -C "$w" gitleaks
 if [ "$(git -C "$here/.." rev-parse --is-shallow-repository)" = true ]; then
-  git -C "$here/.." fetch --quiet --unshallow
+  git -C "$here/.." fetch --quiet --unshallow ||
+    { echo "secret scan: could not verify: unshallow failed (infrastructure)" >&2; exit 2; }
 fi
 bash "$here/gitleaks_gate.sh" "$w/gitleaks" --self-test
 bash "$here/gitleaks_gate.sh" "$w/gitleaks"

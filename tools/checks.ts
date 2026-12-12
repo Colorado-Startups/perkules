@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 export interface CheckRule {
   readonly id: string;
   readonly pattern: RegExp;
-  readonly description: string;
+  readonly multiline?: boolean;
   readonly excludePaths?: readonly RegExp[];
 }
 
@@ -24,48 +24,33 @@ export interface Violation {
 }
 
 const SKIP_DIRS = new Set([".git", "node_modules", ".wrangler", "dist", "target"]);
-const TEXT_EXTENSIONS = new Set([
-  ".ts", ".mts", ".js", ".mjs", ".json", ".jsonc",
-  ".yaml", ".yml", ".md", ".html", ".css", ".sql", ".toml",
-]);
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;
 const EXAMPLE_DOMAINS = /(^|\.)(example\.(com|org|net)|[a-z0-9-]+\.invalid)$/;
 const PRIVATE_NAMES = new Set(["accounts.registry.json", "keys.toml", "signins.toml", "recommendations.md", "no-promote.json"]);
 const PRIVATE_DIRS = new Set(["local", "submissions", "contacts"]);
 
 export const RULES: readonly CheckRule[] = [
-  { id: "em-dash", pattern: /\u2014/, description: "No em dashes." },
-  { id: "en-dash", pattern: /\u2013/, description: "No en dashes." },
+  { id: "em-dash", pattern: /\u2014/ },
+  { id: "en-dash", pattern: /\u2013/ },
   {
     id: "rating-term-check",
     pattern: /\b(v[o]t(e|es|ed|ing|er|ers)|b[a]ll[o]ts?)\b/i,
-    description: "Use rate, claim, or match terminology.",
   },
   {
     id: "franchise-name",
     pattern: /\b(w[a]rcraft|h[u]nger\s+games|t[o]lkien|z[e]lda|ir[o]nforge|m[o]ria|er[e]bor|g[a]ndalf|l[e]golas)\b/i,
-    description: "Keep external franchise names out of public files.",
+    multiline: true,
   },
   {
     id: "public-boundary-leak",
     pattern: /(\$9[9]\b|\bUSD\s+9[9]\b|\bperkules-p[r]o\b|\bperkus-p[r]o\b)/i,
-    description: "Never place paid store pricing or private repo names in public files.",
   },
   {
     id: "co-abbreviation-prose",
     pattern: /\bCO\b/,
-    description: "Spell out Colorado in prose.",
-    excludePaths: [/\.json$/i, /\.ts$/i, /\.yaml$/i, /\.yml$/i],
+    excludePaths: [/\.json$/i, /\.ts$/i, /\.yaml$/i, /\.yml$/i, /\.sh$/i],
   },
 ];
-
-function isTextFile(filePath: string): boolean {
-  const lower = filePath.toLowerCase();
-  for (const ext of TEXT_EXTENSIONS) {
-    if (lower.endsWith(ext)) return true;
-  }
-  return false;
-}
 
 function listFiles(root: string): string[] {
   if (fs.existsSync(path.join(root, ".git"))) {
@@ -102,6 +87,21 @@ function findPrivateKeys(node: unknown, where: string): string[] {
   return out;
 }
 
+function decodeText(raw: Buffer, rel: string): string | null {
+  if (raw.length >= 2 && raw[0] === 0xff && raw[1] === 0xfe) return raw.subarray(2).toString("utf16le");
+  if (raw.length >= 2 && raw[0] === 0xfe && raw[1] === 0xff) return new TextDecoder("utf-16be").decode(raw.subarray(2));
+  if (!rel.endsWith(".json") && raw.subarray(0, 8000).includes(0)) return null;
+  return raw.toString("utf8");
+}
+
+function lineNumberAt(text: string, offset: number): number {
+  let line = 1;
+  for (let i = 0; i < offset; i += 1) {
+    if (text.charCodeAt(i) === 10) line += 1;
+  }
+  return line;
+}
+
 export function scanText(file: string, content: string): Violation[] {
   const normalized = file.replace(/\\/g, "/");
   const lines = content.split(/\r?\n/);
@@ -109,6 +109,19 @@ export function scanText(file: string, content: string): Violation[] {
 
   for (const rule of RULES) {
     if (rule.excludePaths?.some((rx) => rx.test(normalized))) continue;
+    if (rule.multiline) {
+      const m = rule.pattern.exec(content);
+      if (m) {
+        const line = lineNumberAt(content, m.index);
+        violations.push({
+          file: normalized,
+          rule: rule.id,
+          line,
+          excerpt: (lines[line - 1] ?? m[0]).trim().slice(0, 120),
+        });
+      }
+      continue;
+    }
     for (let i = 0; i < lines.length; i += 1) {
       const lineText = lines[i] ?? "";
       if (rule.pattern.test(lineText)) {
@@ -140,10 +153,9 @@ export function checkTree(root: string): Violation[] {
       findings.push({ file: rel, rule: "private", line: 1, excerpt: "private path forbidden in public repo" });
     }
     const full = path.join(root, rel);
-    if (!fs.existsSync(full) || !fs.statSync(full).isFile() || !isTextFile(rel)) continue;
-    const raw = fs.readFileSync(full);
-    if (!rel.endsWith(".json") && raw.subarray(0, 8000).includes(0)) continue;
-    const text = raw.toString("utf8");
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) continue;
+    const text = decodeText(fs.readFileSync(full), rel);
+    if (text === null) continue;
     if (rel.endsWith(".json")) {
       try {
         const parsed: unknown = JSON.parse(text);
@@ -167,14 +179,23 @@ function runSelfTest(): void {
   assert.equal(scanText("README.md", "Denver, CO").some((v) => v.rule === "co-abbreviation-prose"), true);
   assert.equal(scanText("README.md", "person" + "@" + "company.org").some((v) => v.rule === "email"), true);
   assert.equal(scanText("README.md", "a@example.org").length, 0);
+  assert.equal(
+    scanText("README.md", `line one ${"H" + "unger"}\n${"G" + "ames"} line two`).some((v) => v.rule === "franchise-name"),
+    true,
+  );
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "perkules-checks-"));
   try {
     fs.writeFileSync(path.join(dir, "bad.json"), "{broken");
-    assert.equal(checkTree(dir).some((v) => v.rule === "json"), true);
+    fs.writeFileSync(path.join(dir, "run.sh"), `echo ${"\u2014"}\n`);
+    fs.writeFileSync(path.join(dir, "LICENSE"), `term ${"\u2014"} ok\n`);
+    const found = checkTree(dir);
+    assert.equal(found.some((v) => v.rule === "json"), true);
+    assert.equal(found.some((v) => v.file === "run.sh" && v.rule === "em-dash"), true);
+    assert.equal(found.some((v) => v.file === "LICENSE" && v.rule === "em-dash"), true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-  console.log("checks.ts --self-test passed (8 assertions).");
+  console.log("checks.ts --self-test passed (11 assertions).");
 }
 
 function main(): void {
