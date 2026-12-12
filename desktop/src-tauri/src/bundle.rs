@@ -91,7 +91,7 @@ pub fn build_client_bundle(mcp_url: &str, slug: &str) -> Result<Vec<ClientSnippe
     let chatgpt = format!("[mcp_servers.{key}]\nurl = \"{url}\"\nenabled = true\n");
     let claude = json!({
         "mcpServers": {
-            key: { "command": "node", "args": ["mcp/setup-server.ts"], "env": {} }
+            key: { "command": "npx", "args": ["-y", "mcp-remote", url] }
         }
     });
     let m365_copilot = json!({
@@ -116,7 +116,7 @@ pub fn build_client_bundle(mcp_url: &str, slug: &str) -> Result<Vec<ClientSnippe
     );
     let zed = json!({
         "context_servers": {
-            key: { "command": { "path": "node", "args": ["mcp/setup-server.ts"] } }
+            key: { "url": url }
         }
     });
 
@@ -217,6 +217,13 @@ mod tests {
         let bundle = build_client_bundle("https://perkules.coloradostartups.workers.dev/mcp", "perkules")
             .expect("bundle ok");
         assert_eq!(bundle.len(), 13);
+        for snippet in &bundle {
+            assert!(
+                snippet.content.contains("https://perkules.coloradostartups.workers.dev/mcp"),
+                "client {} must point to remote MCP URL",
+                snippet.id
+            );
+        }
         let ids: Vec<&str> = bundle.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(
             ids,

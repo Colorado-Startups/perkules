@@ -52,6 +52,21 @@ pub fn validate_d1_database_id(id: &str) -> Result<&str, DeployError> {
     }
 }
 
+pub fn validate_d1_name(name: &str) -> Result<String, DeployError> {
+    let clean = name.trim();
+    let bytes = clean.as_bytes();
+    if bytes.is_empty()
+        || bytes.len() > 63
+        || !bytes[0].is_ascii_alphanumeric()
+        || !bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
+    {
+        return Err(DeployError::Refused(String::from(
+            "D1 database name must start with a letter or digit and use letters, digits, hyphens, or underscores (max 63 chars)",
+        )));
+    }
+    Ok(clean.to_owned())
+}
+
 pub fn validate_script_name(name: &str) -> Result<String, DeployError> {
     let clean = name.trim().to_ascii_lowercase();
     if clean.is_empty()
@@ -61,7 +76,7 @@ pub fn validate_script_name(name: &str) -> Result<String, DeployError> {
         || clean.ends_with('-')
     {
         return Err(DeployError::Refused(String::from(
-            "Worker or database name must use lowercase letters, digits, or hyphens",
+            "Worker script name must use lowercase letters, digits, or hyphens",
         )));
     }
     Ok(clean)
@@ -152,7 +167,7 @@ pub async fn cf_ensure_d1_database(
     db_name: &str,
 ) -> Result<String, DeployError> {
     let acc = validate_account_id(account_id)?;
-    let name = validate_script_name(db_name)?;
+    let name = validate_d1_name(db_name)?;
     let list_url = format!("{CF_API}/accounts/{acc}/d1/database?name={name}");
     let list_resp = client
         .request(Method::GET, list_url)
@@ -316,7 +331,11 @@ pub async fn cf_existing_worker_d1_id(
         return Err(DeployError::NoAccess);
     }
     if !(200..300).contains(&status) {
-        return Ok(None);
+        let text = resp.text().await.unwrap_or_default();
+        return Err(DeployError::Refused(scrub_token(
+            &format!("Cloudflare HTTP {status} reading Worker settings: {text}"),
+            token,
+        )));
     }
     let val: Value = resp
         .json()
@@ -332,7 +351,12 @@ pub async fn cf_existing_worker_d1_id(
                     && item.get("type").and_then(|t| t.as_str()) == Some("d1")
             })
         })
-        .and_then(|binding| binding.get("id").and_then(|v| v.as_str()))
+        .and_then(|binding| {
+            binding
+                .get("id")
+                .or_else(|| binding.get("database_id"))
+                .and_then(|v| v.as_str())
+        })
         .map(|s| s.to_owned());
     Ok(db_id)
 }
@@ -444,6 +468,9 @@ mod tests {
         assert_eq!(scrub_token("failed using tok123xyz here", "tok123xyz"), "failed using ... here");
         assert_eq!(validate_script_name("Perkules-Hub").unwrap(), "perkules-hub");
         assert!(validate_script_name("-bad").is_err());
+        assert_eq!(validate_d1_name("Startup_Perks_DB").unwrap(), "Startup_Perks_DB");
+        assert!(validate_d1_name("-bad").is_err());
+        assert!(validate_d1_name("bad/name").is_err());
         assert!(validate_account_id("0123456789abcdef0123456789abcdef").is_ok());
         assert!(validate_account_id("short").is_err());
         assert!(validate_d1_database_id("11111111-2222-4333-8444-555555555555").is_ok());
