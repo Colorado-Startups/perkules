@@ -1,0 +1,22 @@
+{
+  "name": "perkules",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Open-source topic-first gamified startup and community perks hub on Cloudflare Free Edge, GitHub, and dual-spec /mcp.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "checks": "node tools/checks.ts",
+    "checks:self-test": "node tools/checks.ts --self-test",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test worker/test/*.test.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}
