@@ -1,18 +1,18 @@
 # Topic Discovery
 
-Any user-entered topic (`"GPU compute grants for open science"`, `"software credits for student clubs"`) compiles into a versioned `topic_blueprints` YAML spec and opens structured discovery PRs.
+Any user-entered topic (`"GPU compute grants for open science"`, `"software credits for student clubs"`) compiles into `blueprints/perkules.yaml` and opens structured discovery PRs before landing in the D1 `perks` table.
 
 ```mermaid
 flowchart LR
-  IN["Topic Input + Community Slug"] --> YAML["Blueprint YAML (topic, traps, scoring)"]
-  YAML --> PR["Discovery PRs + First-Party HTTPS Sources"]
-  PR --> AUDIT["Hydra 3-Head Audit"]
-  AUDIT --> D1["D1 offers table + /mcp"]
+  IN["Topic Input + Community Slug"] --> YAML["blueprints/perkules.yaml"]
+  YAML --> PR["Discovery PRs (applyUrl / sourceUrl / checkedAt)"]
+  PR --> VER["scripts/discover_verify.ts + Hydra Boss"]
+  VER --> D1["D1 perks Table + /mcp"]
 ```
 
-| Guard | Rule | Purpose |
+| Guard | Enforced By | Purpose |
 | --- | --- | --- |
-| **Zero Hardcoded Packs** | `topic` starts clean | Same engine works for any community niche |
-| **First-Party HTTPS** | Valid `https://` + `source` + `checked` date | Rejects stale blogs and aggregator spam |
-| **Cardless / Trap Filter** | Tracks card-required and auto-bill flags | Surfacing `$0` overage-safe perks first |
-| **Zero Private Leaks** | `tools/checks.ts` blocks `cs_*`, secrets, emails | Safe for public OSS repos |
+| **Zero Hardcoded Packs** | `desktop/src/quests.ts` | Custom topic starts blank so every community fits |
+| **First-Party HTTPS & Freshness** | `scripts/discover_verify.ts` | Validates `applyUrl` / `sourceUrl`, `checkedAt`, and safe `redemptionCode` |
+| **Boundary & Privacy Lint** | `tools/checks.ts` | Blocks `cs_*`, `evidence`, private emails, em/en dashes |
+| **Secret Scanning** | `tools/secret_scan.sh` (`gitleaks`) | Refuses tokens and credentials before push or merge |

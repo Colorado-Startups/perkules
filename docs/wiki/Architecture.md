@@ -1,28 +1,30 @@
 # Architecture
 
-Single pure-TypeScript core (`worker/`, `desktop/ui/`, `shared/`) bundled offline via `scripts/emit-worker.ts` into a thin Tauri 2 desktop shell (`desktop/src-tauri/`).
+Pure TypeScript modules (`mcp/core.ts`, `mcp/surfaces.ts`, `worker/src/*.ts`, `desktop/src/*.ts`) bundled via `scripts/emit-worker.ts` -> `dist/worker.mjs` and `scripts/build-desktop.ts` -> `desktop/ui/` inside a thin Tauri 2 shell (`desktop/src-tauri/`).
 
 ```mermaid
 flowchart TB
-  subgraph Core["TypeScript Core"]
-    SH["shared/: schema + 5-Labor quest state + SSRF guards"]
-    WK["worker/: Edge router + HTML + /mcp JSON-RPC 2.0"]
-    UI["desktop/ui/: Guided Campaign & Expert Forge UI"]
+  subgraph Core["TypeScript Core & Schemas"]
+    SC["schemas/perkules.config.schema.json"]
+    MCPMOD["mcp/core.ts + mcp/surfaces.ts"]
+    WK["worker/src/*.ts -> scripts/emit-worker.ts -> dist/worker.mjs"]
+    DT["desktop/src/*.ts -> scripts/build-desktop.ts -> desktop/ui/"]
   end
-  subgraph Rust["Thin Tauri 2 Shell"]
-    OA["oauth.rs: 127.0.0.1:0 PKCE + OS Keyring"]
+  subgraph Rust["Thin Tauri 2 Shell (desktop/src-tauri)"]
+    OA["oauth.rs: 127.0.0.1:0 loopback PKCE OAuth"]
+    LB["lib.rs: OS Keyring token storage + Tauri commands"]
     CF["cloudflare.rs: D1 migrations 0001..0003 + Worker deploy"]
-    BD["bundle.rs: 13+ AI Desktop export"]
+    BD["bundle.rs: 13+ AI Desktop config export"]
   end
   subgraph Edge["Customer $0 Edge"]
     W["Cloudflare Worker (workers.dev)"]
-    D1["Cloudflare D1 (hub_config, offers, topic_blueprints)"]
+    D1["Cloudflare D1 (perks, perk_claims, freshness_runs, hub_config, d1_migrations)"]
   end
   Core --> Rust --> Edge
 ```
 
 | Layer | Runtime | Responsibility | Billing Guard |
 | --- | --- | --- | --- |
-| **Edge API & UI** | Cloudflare Worker (`nodejs_compat`) | HTML cards, JSON feed, `/mcp` tools & resources | `$0` free plan, zero R2 bindings |
-| **Persistence** | Cloudflare D1 (`DB`) | `offers`, `hub_config`, `topic_blueprints`, `d1_migrations` | 5 GB / 5M reads free tier |
-| **Desktop** | Tauri 2 (Linux `$0` AppImage / `.deb` / Flatpak) | Localhost-free PKCE OAuth, deploy, AI config bundle | Keyring-only token storage |
+| **Edge API & UI** | Cloudflare Worker (`nodejs_compat`) | HTML catalog (`/, /perks/<id>`), JSON API (`/api/perks`, `/api/match`), `/mcp` (`server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`) | `$0` free plan, zero R2 bindings |
+| **Persistence** | Cloudflare D1 (`DB`) | Tables: `perks`, `perk_claims`, `freshness_runs`, `hub_config`, `d1_migrations` | 5 GB / 5M reads free tier |
+| **Desktop** | Tauri 2 (Linux `$0` AppImage / `.deb` / Flatpak) | `127.0.0.1:0` loopback PKCE OAuth (`oauth.rs`), deploy (`cloudflare.rs`), AI export (`bundle.rs`) | OS Keyring token storage in `lib.rs` |
