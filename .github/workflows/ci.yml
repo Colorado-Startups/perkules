@@ -36,6 +36,7 @@ jobs:
         node scripts/build-desktop.ts --self-test
         node scripts/emit-worker.ts --self-test
         node --test worker/test/*.test.ts scripts/test/*.test.ts mcp/test/*.test.ts desktop/test/*.test.ts
+        bash tools/secret_scan.sh
       standard: |
         node tools/checks.ts --self-test
         node tools/checks.ts

@@ -12,7 +12,7 @@ import {
   severHydraHead,
   updateBlueprintDraft,
 } from '../src/quests.ts';
-import { renderDesktopHtml } from '../src/ui.ts';
+import { invokeTauri, renderDesktopHtml } from '../src/ui.ts';
 
 test('Endowed L0 starts at 100/850 XP (12%) with zero licence-key prompts and supports SDT toggle', () => {
   let state = createInitialQuestState();
@@ -115,4 +115,28 @@ test('Prerequisite enforcement, Hydra audit revocation, invalid reset guard, and
   assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(!html.includes('style="'));
+  assert.ok(html.includes('data-action="native-deploy"'));
+  assert.ok(html.includes('data-action="native-bundle"'));
+});
+
+test('Native Tauri invoke wrapper forwards commands when bridge is present and fails closed otherwise', async () => {
+  await assert.rejects(() => invokeTauri('preview_blueprint_command', {}), /Native Tauri runtime unavailable/);
+
+  const calls: Array<{ cmd: string; payload: Record<string, unknown> }> = [];
+  const host = globalThis as { __TAURI__?: unknown };
+  host.__TAURI__ = {
+    core: {
+      async invoke(cmd: string, payload: Record<string, unknown>) {
+        calls.push({ cmd, payload });
+        return 'ok-result';
+      },
+    },
+  };
+  try {
+    const out = await invokeTauri<string>('deploy_perkules_worker', { scriptName: 'perkules' });
+    assert.equal(out, 'ok-result');
+    assert.deepEqual(calls, [{ cmd: 'deploy_perkules_worker', payload: { scriptName: 'perkules' } }]);
+  } finally {
+    delete host.__TAURI__;
+  }
 });
