@@ -15,6 +15,7 @@ import {
   verifyHmacSha256,
 } from '../src/index.ts';
 import type { D1DatabaseLike, D1PreparedStatementLike, WorkerEnv } from '../src/db.ts';
+import { isBlockedPrcOrDisallowedHost } from '../../mcp/surfaces.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = resolve(HERE, '../migrations');
@@ -278,12 +279,14 @@ test('public SSR, JSON API, and /mcp never expose exclusive redemption codes', a
   assert.equal(prmRes.status, 200);
   const prmJson = (await prmRes.json()) as {
     resource: string;
-    bearer_methods_supported: string[];
-    scopes_supported: string[];
+    authorization_servers?: string[];
+    bearer_methods_supported?: string[];
+    scopes_supported?: string[];
   };
   assert.equal(prmJson.resource, 'https://perks.example.org/mcp');
-  assert.deepEqual(prmJson.bearer_methods_supported, ['header']);
-  assert.deepEqual(prmJson.scopes_supported, ['mcp:read']);
+  assert.equal(prmJson.authorization_servers, undefined);
+  assert.equal(prmJson.bearer_methods_supported, undefined);
+  assert.equal(prmJson.scopes_supported, undefined);
 
   const discoverRes = await handleRequest(
     new Request('https://perks.example.org/mcp', {
@@ -487,4 +490,66 @@ test('SYNC webhook upsert preserves existing perk_claims and redemption_code whe
     c: number;
   };
   assert.equal(claimCount.c, 1);
+});
+
+test('S3a hardening: reserved sanitized headers, safe host fallback, -32022 negotiation, CORS, IP blocks, and server.json limit', async () => {
+  const { sqlite, db } = createSqliteD1();
+  seedFixturePerks(sqlite);
+  const env = { ...makeEnv(db), SITE_URL: '' };
+
+  assert.equal(isBlockedPrcOrDisallowedHost('224.0.0.1'), true);
+  assert.equal(isBlockedPrcOrDisallowedHost('240.0.0.1'), true);
+  assert.equal(isBlockedPrcOrDisallowedHost('198.18.0.1'), true);
+  assert.equal(isBlockedPrcOrDisallowedHost('198.19.255.254'), true);
+  assert.equal(isBlockedPrcOrDisallowedHost('1.1.1.1'), false);
+
+  const serverManifest = JSON.parse(readFileSync(resolve(HERE, '../../server.json'), 'utf8')) as { description: string };
+  assert.ok(serverManifest.description.length <= 100);
+
+  const evilCard = await handleRequest(new Request('https://evil.cn/mcp'), env);
+  assert.equal(evilCard.status, 200);
+  const evilCardJson = (await evilCard.json()) as { mcp_endpoint: string };
+  assert.equal(evilCardJson.mcp_endpoint, 'https://perkules.coloradostartups.workers.dev/mcp');
+
+  const evilPrm = await handleRequest(new Request('https://127.0.0.1/.well-known/oauth-protected-resource'), env);
+  assert.equal(evilPrm.status, 200);
+  const evilPrmJson = (await evilPrm.json()) as { resource: string };
+  assert.equal(evilPrmJson.resource, 'https://perkules.coloradostartups.workers.dev/mcp');
+
+  const bypassDiscover = await handleRequest(
+    new Request('https://perks.example.org/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'mcp-param-authorization': 'bypass-direct',
+        'x-mcp-header': 'authoriz.ation=bypass-dot, topic=dev\\r\\n',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 'sec-1', method: 'server/discover' }),
+    }),
+    env
+  );
+  assert.equal(bypassDiscover.status, 200);
+  assert.equal(bypassDiscover.headers.get('Mcp-Param-authorization'), null);
+  const allowHeaders = bypassDiscover.headers.get('Access-Control-Allow-Headers') ?? '';
+  assert.ok(allowHeaders.includes('Mcp-Method'));
+  assert.ok(allowHeaders.includes('Mcp-Name'));
+
+  const badVer = await handleRequest(
+    new Request('https://perks.example.org/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'MCP-Protocol-Version': '1999-01-01',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 'ver-1', method: 'server/discover' }),
+    }),
+    env
+  );
+  assert.equal(badVer.status, 400);
+  const badVerJson = (await badVer.json()) as {
+    error: { code: number; data: { requested: string; supported: string[] } };
+  };
+  assert.equal(badVerJson.error.code, -32022);
+  assert.equal(badVerJson.error.data.requested, '1999-01-01');
+  assert.ok(badVerJson.error.data.supported.includes('2026-07-28'));
 });

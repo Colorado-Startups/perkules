@@ -2,7 +2,7 @@
 // Pure 13-surface AI Desktop config metadata and PRC / Bard / Meta AI host guards.
 // Zero Node builtins or import.meta.url so Cloudflare Workers and Node share one module.
 
-export const DEFAULT_MCP_URL = 'https://perks.example.org/mcp' as const;
+export const DEFAULT_MCP_URL = 'https://perkules.coloradostartups.workers.dev/mcp' as const;
 
 export const AI_SURFACE_IDS = [
   'chatgpt',
@@ -76,11 +76,35 @@ function matchesDomainList(host: string, list: readonly string[]): boolean {
   return list.some((domain) => host === domain || host.endsWith(`.${domain}`));
 }
 
+function isBlockedIpv4Host(host: string): boolean {
+  const parts = host.split('.');
+  if (parts.length !== 4 || parts.some((p) => !/^\d{1,3}$/.test(p))) return false;
+  const nums = parts.map((p) => Number(p));
+  if (nums.some((n) => n < 0 || n > 255)) return false;
+  const a = nums[0] ?? -1;
+  const b = nums[1] ?? -1;
+  if (a < 0 || b < 0) return false;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  return false;
+}
+
 export function isBlockedPrcOrDisallowedHost(hostname: string): boolean {
   const host = normalizeHost(hostname);
   if (!host) return true;
   if (host === 'cn' || host.endsWith('.cn')) return true;
-  if (PRIVATE_OR_LOCAL_RE.test(host) || host.includes(':') || /^(0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+  if (
+    PRIVATE_OR_LOCAL_RE.test(host) ||
+    isBlockedIpv4Host(host) ||
+    host.includes(':') ||
+    /^(0x[0-9a-f]+|\d+)$/i.test(host)
+  ) {
+    return true;
+  }
   return (
     matchesDomainList(host, BLOCKED_PRC_DOMAINS) ||
     matchesDomainList(host, BLOCKED_DISCONTINUED_OR_DISALLOWED_HOSTS)

@@ -2,7 +2,7 @@
   "mcpServers": {
     "perkules": {
       "type": "http",
-      "url": "https://perks.example.org/mcp"
+      "url": "https://perkules.coloradostartups.workers.dev/mcp"
     }
   }
 }

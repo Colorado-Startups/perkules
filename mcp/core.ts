@@ -148,9 +148,9 @@ export interface RequestProtocolMetadata {
 
 export interface ProtectedResourceMetadata {
   readonly resource: string;
-  readonly authorization_servers: readonly string[];
-  readonly scopes_supported: readonly string[];
-  readonly bearer_methods_supported: readonly ['header'];
+  readonly authorization_servers?: readonly string[];
+  readonly scopes_supported?: readonly string[];
+  readonly bearer_methods_supported?: readonly ['header'];
   readonly resource_name: string;
   readonly resource_documentation: string;
 }
@@ -219,7 +219,27 @@ export function extractRequestProtocolMetadata(raw: unknown, headerVersion?: str
   };
 }
 
-const RESERVED_HEADER_NAMES = new Set(['authorization', 'cookie', 'set-cookie', 'proxy-authorization']);
+const RESERVED_HEADER_NAMES = new Set([
+  'authorization',
+  'cookie',
+  'set-cookie',
+  'proxy-authorization',
+  'x-api-key',
+  'x-auth-token',
+  'x-csrf-token',
+  'x-session-id',
+  'host',
+  'connection',
+  'transfer-encoding',
+]);
+
+function sanitizeParamKey(rawKey: string): string {
+  return rawKey.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+}
+
+function sanitizeParamValue(rawVal: string): string {
+  return rawVal.replace(/[\r\n\0]/g, '').trim().slice(0, 128);
+}
 
 /**
  * Extracts Mcp-Param-* request headers and optional safe `x-mcp-header` forwarding hints
@@ -230,9 +250,10 @@ export function extractMcpParamHeaders(headers: Headers): Record<string, string>
   headers.forEach((value, key) => {
     const lower = key.toLowerCase();
     if (lower.startsWith('mcp-param-')) {
-      const paramName = lower.slice('mcp-param-'.length).replace(/[^a-z0-9_-]/g, '');
-      if (paramName && value.trim()) {
-        out[`Mcp-Param-${paramName}`] = value.trim().slice(0, 128);
+      const paramName = sanitizeParamKey(lower.slice('mcp-param-'.length));
+      const cleanVal = sanitizeParamValue(value);
+      if (paramName && !RESERVED_HEADER_NAMES.has(paramName) && cleanVal) {
+        out[`Mcp-Param-${paramName}`] = cleanVal;
       }
     }
   });
@@ -242,20 +263,18 @@ export function extractMcpParamHeaders(headers: Headers): Record<string, string>
     for (const part of forwardedRaw.split(',')) {
       const idx = part.indexOf('=');
       if (idx > 0) {
-        const rawKey = part.slice(0, idx).trim().toLowerCase();
-        const rawVal = part.slice(idx + 1).trim();
-        if (!RESERVED_HEADER_NAMES.has(rawKey)) {
-          const cleanKey = rawKey.replace(/[^a-z0-9_-]/g, '');
-          if (cleanKey && rawVal) {
-            out[`Mcp-Param-${cleanKey}`] = rawVal.slice(0, 128);
-          }
+        const cleanKey = sanitizeParamKey(part.slice(0, idx));
+        const cleanVal = sanitizeParamValue(part.slice(idx + 1));
+        if (cleanKey && !RESERVED_HEADER_NAMES.has(cleanKey) && cleanVal) {
+          out[`Mcp-Param-${cleanKey}`] = cleanVal;
         }
       } else {
-        const cleanKey = part.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        const cleanKey = sanitizeParamKey(part);
         if (cleanKey && !RESERVED_HEADER_NAMES.has(cleanKey)) {
           const headerVal = headers.get(cleanKey);
-          if (headerVal && headerVal.trim()) {
-            out[`Mcp-Param-${cleanKey}`] = headerVal.trim().slice(0, 128);
+          const cleanVal = headerVal ? sanitizeParamValue(headerVal) : '';
+          if (cleanVal) {
+            out[`Mcp-Param-${cleanKey}`] = cleanVal;
           }
         }
       }
@@ -329,19 +348,27 @@ export function buildProtectedResourceMetadata(options: {
   resourceUrl?: string;
   hubName?: string;
   documentationUrl?: string;
+  authorizationServer?: string;
 } = {}): ProtectedResourceMetadata {
   const resource = options.resourceUrl ?? DEFAULT_MCP_URL;
   validateSafeMcpEndpoint(resource);
-  const resourceOrigin = new URL(resource).origin;
   const docUrl = options.documentationUrl ?? 'https://github.com/Colorado-Startups/perkules';
   validateSafeMcpEndpoint(docUrl);
 
-  return {
+  const base: ProtectedResourceMetadata = {
     resource,
-    authorization_servers: [resourceOrigin],
-    scopes_supported: ['mcp:read'],
-    bearer_methods_supported: ['header'],
     resource_name: options.hubName ? `Perkules (${options.hubName})` : 'Perkules Community Perks Hub',
     resource_documentation: docUrl,
   };
+
+  if (options.authorizationServer) {
+    const authUrl = validateSafeMcpEndpoint(options.authorizationServer);
+    return {
+      ...base,
+      authorization_servers: [authUrl.origin],
+      scopes_supported: ['mcp:read'],
+      bearer_methods_supported: ['header'],
+    };
+  }
+  return base;
 }

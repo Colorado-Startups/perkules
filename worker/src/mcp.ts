@@ -12,6 +12,7 @@ import {
   readBoundedText,
 } from './domain.ts';
 import { getHubConfig, getPerk, listPerks, type WorkerEnv } from './db.ts';
+import { DEFAULT_MCP_URL, validateSafeMcpEndpoint } from '../../mcp/surfaces.ts';
 import {
   DISCLOSURE,
   PERKULES_MCP_TOOLS,
@@ -31,21 +32,30 @@ export const MCP_TOOLS = PERKULES_MCP_TOOLS;
 export const MCP_CORS_HEADERS: Readonly<Record<string, string>> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept, MCP-Protocol-Version, Authorization, X-Mcp-Header',
+  'Access-Control-Allow-Headers':
+    'Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Authorization, X-Mcp-Header',
   'Access-Control-Expose-Headers': 'MCP-Protocol-Version, X-Perkules-Disclosure',
 };
 
 export function resolveSafeMcpUrl(env: WorkerEnv, requestUrl?: string): string {
-  if (requestUrl) {
+  if (env.SITE_URL) {
     try {
-      const u = new URL(requestUrl);
-      if (u.protocol === 'https:') return `${u.origin}/mcp`;
+      const candidate = `${env.SITE_URL.trim().replace(/\/+$/, '')}/mcp`;
+      return validateSafeMcpEndpoint(candidate).toString();
     } catch {
       // fall through
     }
   }
-  const siteUrl = (env.SITE_URL || 'https://perks.example.org').replace(/\/+$/, '');
-  return `${siteUrl}/mcp`;
+  if (requestUrl) {
+    try {
+      const u = new URL(requestUrl);
+      const candidate = `${u.origin}/mcp`;
+      return validateSafeMcpEndpoint(candidate).toString();
+    } catch {
+      // fall through
+    }
+  }
+  return DEFAULT_MCP_URL;
 }
 
 export function buildMcpCard(env: WorkerEnv, hubConfig?: HubConfig, requestUrl?: string): Record<string, unknown> {
@@ -109,9 +119,11 @@ function rpcError(
   code: number,
   message: string,
   headers: Readonly<Record<string, string>>,
-  httpStatus = 200
+  httpStatus = 200,
+  data?: unknown
 ): Response {
-  return new Response(JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code, message } }), {
+  const errObj = data === undefined ? { code, message } : { code, message, data };
+  return new Response(JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: errObj }), {
     status: httpStatus,
     headers: { ...headers, ...MCP_CORS_HEADERS },
   });
@@ -149,7 +161,17 @@ export async function handleMcpPost(
   const respHeaders = buildProtocolResponseHeaders(meta.resolvedVersion, mcpParams);
 
   if (meta.source === 'header' && !meta.supported) {
-    return rpcError(parsed.id ?? null, -32602, `Unsupported MCP-Protocol-Version: ${meta.requestedVersion}`, respHeaders, 400);
+    return rpcError(
+      parsed.id ?? null,
+      -32022,
+      `Unsupported MCP-Protocol-Version: ${meta.requestedVersion}`,
+      respHeaders,
+      400,
+      {
+        requested: meta.requestedVersion,
+        supported: [...SUPPORTED_PROTOCOL_VERSIONS],
+      }
+    );
   }
 
   const method = typeof parsed.method === 'string' ? parsed.method : '';
