@@ -103,13 +103,41 @@ export async function getPerk(
 export async function upsertPerk(db: D1DatabaseLike, input: UpsertPerkInput): Promise<void> {
   await db
     .prepare(
-      `INSERT OR REPLACE INTO perks (
+      `INSERT INTO perks (
         id, provider, program, bucket, category,
         credit_first_usd, credit_max_usd, credit_first_computed, credit_max_computed, amount_note,
         summary, covers_json, requirements_json, apply_steps_json, funding_rule, term, tags_json,
         eligibility_json, traps_json, apply_url, source_url,
         is_exclusive, redemption_code, checked_at, active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        provider = excluded.provider,
+        program = excluded.program,
+        bucket = excluded.bucket,
+        category = excluded.category,
+        credit_first_usd = excluded.credit_first_usd,
+        credit_max_usd = excluded.credit_max_usd,
+        credit_first_computed = excluded.credit_first_computed,
+        credit_max_computed = excluded.credit_max_computed,
+        amount_note = excluded.amount_note,
+        summary = excluded.summary,
+        covers_json = excluded.covers_json,
+        requirements_json = excluded.requirements_json,
+        apply_steps_json = excluded.apply_steps_json,
+        funding_rule = excluded.funding_rule,
+        term = excluded.term,
+        tags_json = excluded.tags_json,
+        eligibility_json = excluded.eligibility_json,
+        traps_json = excluded.traps_json,
+        apply_url = excluded.apply_url,
+        source_url = excluded.source_url,
+        is_exclusive = excluded.is_exclusive,
+        redemption_code = CASE
+          WHEN excluded.redemption_code IS NOT NULL THEN excluded.redemption_code
+          ELSE perks.redemption_code
+        END,
+        checked_at = excluded.checked_at,
+        active = excluded.active`
     )
     .bind(
       input.id,
@@ -166,12 +194,14 @@ export async function getHubConfig(db: D1DatabaseLike, env: Pick<WorkerEnv, 'COM
     if (!row) return fallback;
     const vaultMode: VaultMode = row.vault_mode === 'count' ? 'count' : 'dollar';
     const tiers = safeJsonParse<SavingsTier[]>(row.tiers_json, [...SAVINGS_TIERS]);
+    const buckets = safeJsonParse<HubConfig['buckets']>(row.buckets_json, []);
+    const categories = safeJsonParse<HubConfig['categories']>(row.categories_json, []);
     return {
       topic: row.topic || fallback.topic,
       hubName: row.hub_name || fallback.hubName,
       vaultMode,
-      buckets: safeJsonParse(row.buckets_json, []),
-      categories: safeJsonParse(row.categories_json, []),
+      buckets: Array.isArray(buckets) ? buckets : [],
+      categories: Array.isArray(categories) ? categories : [],
       tiers: Array.isArray(tiers) && tiers.length > 0 ? tiers : SAVINGS_TIERS,
       updatedAt: row.updated_at || '',
     };

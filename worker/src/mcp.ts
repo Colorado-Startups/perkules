@@ -4,6 +4,7 @@
 import {
   ALLOWED_AI_CLIENTS,
   CO_BRAND_LINE,
+  type HubConfig,
   SAVINGS_TIERS,
   SERVICE_VERSION,
   computeSavingsVault,
@@ -67,20 +68,22 @@ export const MCP_TOOLS = [
   },
 ] as const;
 
-export function buildMcpCard(env: WorkerEnv): Record<string, unknown> {
+export function buildMcpCard(env: WorkerEnv, hubConfig?: HubConfig): Record<string, unknown> {
   const siteUrl = (env.SITE_URL || 'https://perks.example.org').replace(/\/+$/, '');
   return {
     service: 'perkules',
     version: SERVICE_VERSION,
-    community: env.COMMUNITY_NAME || 'Colorado Startups',
+    community: hubConfig?.hubName ?? env.COMMUNITY_NAME ?? 'Community Perks Hub',
+    topic: hubConfig?.topic ?? env.HUB_TOPIC ?? '',
     co_brand_line: CO_BRAND_LINE,
+    vault_mode: hubConfig?.vaultMode ?? 'dollar',
     mcp_protocol_version: env.MCP_PROTOCOL_VERSION || '2025-06-18',
     mcp_endpoint: `${siteUrl}/mcp`,
     stack: ['GitHub', 'Cloudflare Workers + D1', 'AI Desktop MCP'],
     privacy: {
       member_redemption_codes_exposed: false,
     },
-    savings_tiers: SAVINGS_TIERS,
+    savings_tiers: hubConfig?.tiers ?? SAVINGS_TIERS,
     tools: MCP_TOOLS.map((t) => t.name),
     allowed_ai_clients: ALLOWED_AI_CLIENTS,
   };

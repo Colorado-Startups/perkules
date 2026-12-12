@@ -100,7 +100,7 @@ async function handleSyncWebhook(request: Request, env: WorkerEnv): Promise<Resp
 
   const hasHubConfig =
     Boolean(payload.hubConfig && typeof payload.hubConfig === 'object' && !Array.isArray(payload.hubConfig));
-  const hasPerkFields = payload.id !== undefined || !hasHubConfig;
+  const hasPerkFields = Object.keys(payload).some((k) => k !== 'hubConfig') || !hasHubConfig;
 
   const rawId = typeof payload.id === 'string' ? payload.id.trim() : '';
   const provider = typeof payload.provider === 'string' ? payload.provider.trim() : '';
@@ -161,7 +161,12 @@ async function handleSyncWebhook(request: Request, env: WorkerEnv): Promise<Resp
     sourceUrl,
     isExclusive: Boolean(payload.isExclusive),
     redemptionCode: typeof payload.redemptionCode === 'string' ? payload.redemptionCode : null,
-    checkedAt: typeof payload.checkedAt === 'string' ? payload.checkedAt : new Date().toISOString().slice(0, 10),
+    checkedAt:
+      typeof payload.checkedAt === 'string'
+        ? payload.checkedAt
+        : typeof payload.checked_at === 'string'
+          ? payload.checked_at
+          : new Date().toISOString().slice(0, 10),
     active: payload.active === undefined ? true : Boolean(payload.active),
   });
 
@@ -184,7 +189,7 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
   }
 
   if (url.pathname === '/mcp') {
-    if (request.method === 'GET') return jsonResponse(buildMcpCard(env));
+    if (request.method === 'GET') return jsonResponse(buildMcpCard(env, hubConfig));
     if (request.method === 'POST') return handleMcpPost(request, env);
     return jsonResponse({ error: 'method_not_allowed' }, 405);
   }

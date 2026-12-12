@@ -148,15 +148,15 @@ test('0001->0002->0003 D1 migration starts with zero starter packs, preserves FK
   const beforeCount = sqlite.prepare('SELECT COUNT(*) AS c FROM perks').get() as { c: number };
   assert.equal(beforeCount.c, 0, 'fresh DB must start with zero hardcoded starter packs');
 
-  // Seed a perk + child perk_claims row before 0003 to verify defer_foreign_keys rebuild preserves FKs cleanly.
+  // Seed a legacy ID containing dot/uppercase + child perk_claims row before 0003 to verify defer_foreign_keys rebuild preserves FKs cleanly.
   sqlite
     .prepare(
       `INSERT INTO perks (id, provider, program, bucket, category, summary, eligibility_json, traps_json, apply_url, source_url, checked_at)
-       VALUES ('legacy-1', 'Prov', 'Prog', 'incorporated', 'dev-tools', 'Sum', '{}', '{}', 'https://example.org/a', 'https://example.org/b', '2026-12-12')`
+       VALUES ('Legacy.Perk/1', 'Prov', 'Prog', 'incorporated', 'dev-tools', 'Sum', '{}', '{}', 'https://example.org/a', 'https://example.org/b', '2026-12-12')`
     )
     .run();
   sqlite
-    .prepare(`INSERT INTO perk_claims (perk_id, member_domain, claimed_at) VALUES ('legacy-1', 'example.org', '2026-12-12')`)
+    .prepare(`INSERT INTO perk_claims (perk_id, member_domain, claimed_at) VALUES ('Legacy.Perk/1', 'example.org', '2026-12-12')`)
     .run();
 
   sqlite.exec(readFileSync(resolve(MIGRATIONS_DIR, '0003_topic_blueprints.sql'), 'utf8'));
@@ -165,7 +165,7 @@ test('0001->0002->0003 D1 migration starts with zero starter packs, preserves FK
     perk_id: string;
     member_domain: string;
   };
-  assert.equal(claimRow.perk_id, 'legacy-1');
+  assert.equal(claimRow.perk_id, 'Legacy.Perk/1');
   assert.equal(claimRow.member_domain, 'example.org');
 
   // Dynamic custom-topic slugs are accepted, invalid slugs rejected by GLOB CHECK.
@@ -346,4 +346,55 @@ test('SYNC webhook rejects bad signatures and upserts dynamic topic hubConfig + 
   const detailHtml = await detailRes.text();
   assert.ok(detailHtml.includes('GPU Starter'));
   assert.ok(detailHtml.includes('Active open repository'));
+
+  const mcpCardAfter = await handleRequest(new Request('https://perks.example.org/mcp'), env);
+  const mcpCardJson = (await mcpCardAfter.json()) as { community: string; topic: string; vault_mode: string };
+  assert.equal(mcpCardJson.community, 'AI Dev Perks');
+  assert.equal(mcpCardJson.topic, 'AI developer tooling credits');
+  assert.equal(mcpCardJson.vault_mode, 'count');
+});
+
+test('SYNC webhook upsert preserves existing perk_claims and redemption_code when code is omitted', async () => {
+  const { sqlite, db } = createSqliteD1();
+  seedFixturePerks(sqlite);
+  const env = makeEnv(db);
+  sqlite
+    .prepare(`INSERT INTO perk_claims (perk_id, member_domain, claimed_at) VALUES ('local-perk', 'example.org', '2026-12-12')`)
+    .run();
+
+  const updatePayload = JSON.stringify({
+    id: 'local-perk',
+    provider: 'Community Sponsor',
+    program: 'Exclusive Member Pass',
+    bucket: 'sponsor_exclusive',
+    category: 'community-space',
+    creditFirstUsd: 750,
+    creditMaxUsd: 750,
+    summary: 'Updated exclusive member pass.',
+    applyUrl: 'https://example.org/sponsor',
+    sourceUrl: 'https://example.org/sponsor-terms',
+    isExclusive: true,
+    checked_at: '2026-12-12',
+  });
+  const sig = await signHmacSha256(env.SYNC_WEBHOOK_SECRET!, updatePayload);
+  const res = await handleRequest(
+    new Request('https://perks.example.org/api/webhook/sync', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig },
+      body: updatePayload,
+    }),
+    env
+  );
+  assert.equal(res.status, 200);
+
+  const row = sqlite
+    .prepare('SELECT redemption_code, summary FROM perks WHERE id = ?')
+    .get('local-perk') as { redemption_code: string | null; summary: string };
+  assert.equal(row.redemption_code, 'EXAMPLE-MEMBER-CODE');
+  assert.equal(row.summary, 'Updated exclusive member pass.');
+
+  const claimCount = sqlite.prepare('SELECT COUNT(*) AS c FROM perk_claims WHERE perk_id = ?').get('local-perk') as {
+    c: number;
+  };
+  assert.equal(claimCount.c, 1);
 });
