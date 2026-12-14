@@ -44,7 +44,6 @@ const MODULES = [
       'buildProtocolResponseHeaders',
       'buildResponseMeta',
       'buildServerDiscoverResult',
-      'buildProtectedResourceMetadata',
     ],
   },
   {
@@ -90,7 +89,6 @@ const MODULES = [
       'MCP_CORS_HEADERS',
       'resolveSafeMcpUrl',
       'buildMcpCard',
-      'buildOAuthProtectedResourceResponse',
       'handleMcpPost',
     ],
   },

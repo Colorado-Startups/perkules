@@ -5,7 +5,7 @@ description: Use Perkules to discover, validate, and query topic-first perks hub
 
 # Perkules
 
-Perkules is an open-source topic-first perks hub and AI agent engine (`Apache-2.0`). It runs on a cardless `$0` Cloudflare Workers + D1 deployment and exposes a dual-spec `/mcp` endpoint (`2026-07-28` stateless `server/discover` and `2025-06-18` `initialize`) with RFC 9728 metadata.
+Perkules is an open-source topic-first perks hub and AI agent engine (`Apache-2.0`). It runs on a cardless `$0` Cloudflare Workers + D1 deployment and exposes a dual-spec `/mcp` endpoint (`2026-07-28` stateless `server/discover` and `2025-06-18` `initialize`).
 
 ## Tools
 

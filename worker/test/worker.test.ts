@@ -291,19 +291,13 @@ test('public SSR, JSON API, and /mcp never expose exclusive redemption codes', a
   assert.equal(mcpCardJson.registry_namespace, 'io.github.Colorado-Startups/perkules');
   assert.ok(mcpCardJson.allowed_ai_clients.length >= 13);
   assert.equal(mcpCardJson.privacy.member_redemption_codes_exposed, false);
+  assert.equal('oauth_protected_resource' in mcpCardJson, false);
 
-  const prmRes = await handleRequest(new Request('https://perks.example.org/.well-known/oauth-protected-resource'), env);
-  assert.equal(prmRes.status, 200);
-  const prmJson = (await prmRes.json()) as {
-    resource: string;
-    authorization_servers?: string[];
-    bearer_methods_supported?: string[];
-    scopes_supported?: string[];
-  };
-  assert.equal(prmJson.resource, 'https://perks.example.org/mcp');
-  assert.equal(prmJson.authorization_servers, undefined);
-  assert.equal(prmJson.bearer_methods_supported, undefined);
-  assert.equal(prmJson.scopes_supported, undefined);
+  const barePrmPath = ['/.well-known/oauth', 'protected', 'resource'].join('-');
+  const prmRes = await handleRequest(new Request(`https://perks.example.org${barePrmPath}`), env);
+  assert.equal(prmRes.status, 404);
+  const prmMcpRes = await handleRequest(new Request(`https://perks.example.org${barePrmPath}/mcp`), env);
+  assert.equal(prmMcpRes.status, 404);
 
   const discoverRes = await handleRequest(
     new Request('https://perks.example.org/mcp', {
@@ -327,11 +321,14 @@ test('public SSR, JSON API, and /mcp never expose exclusive redemption codes', a
   const discoverJson = (await discoverRes.json()) as {
     result: {
       protocolVersion: string;
+      auth: Record<string, unknown>;
       _meta: Record<string, unknown>;
       tools: { name: string; title: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean } }[];
     };
   };
   assert.equal(discoverJson.result.protocolVersion, '2026-07-28');
+  assert.equal(discoverJson.result.auth.mode, 'public-read-only');
+  assert.equal('protectedResourceMetadataPath' in discoverJson.result.auth, false);
   assert.equal(discoverJson.result._meta['io.modelcontextprotocol/protocolVersion'], '2026-07-28');
   assert.equal(discoverJson.result.tools.length, 5);
   for (const t of discoverJson.result.tools) {
@@ -528,10 +525,10 @@ test('S3a hardening: reserved sanitized headers, safe host fallback, -32022 nego
   const evilCardJson = (await evilCard.json()) as { mcp_endpoint: string };
   assert.equal(evilCardJson.mcp_endpoint, 'https://perkules.coloradostartups.workers.dev/mcp');
 
-  const evilPrm = await handleRequest(new Request('https://127.0.0.1/.well-known/oauth-protected-resource'), env);
-  assert.equal(evilPrm.status, 200);
-  const evilPrmJson = (await evilPrm.json()) as { resource: string };
-  assert.equal(evilPrmJson.resource, 'https://perkules.coloradostartups.workers.dev/mcp');
+  const evilLoopbackCard = await handleRequest(new Request('https://127.0.0.1/mcp'), env);
+  assert.equal(evilLoopbackCard.status, 200);
+  const evilLoopbackCardJson = (await evilLoopbackCard.json()) as { mcp_endpoint: string };
+  assert.equal(evilLoopbackCardJson.mcp_endpoint, 'https://perkules.coloradostartups.workers.dev/mcp');
 
   const bypassDiscover = await handleRequest(
     new Request('https://perks.example.org/mcp', {
