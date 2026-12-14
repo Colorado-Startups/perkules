@@ -15,7 +15,6 @@ import { renderHomePage, renderPerkDetailPage } from './html.ts';
 import {
   MCP_CORS_HEADERS,
   buildMcpCard,
-  buildOAuthProtectedResourceResponse,
   handleMcpPost,
 } from './mcp.ts';
 
@@ -209,14 +208,6 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
       topic: hubConfig.topic,
       coBrand: CO_BRAND_LINE,
     });
-  }
-
-  if (
-    request.method === 'GET' &&
-    (url.pathname === '/.well-known/oauth-protected-resource' ||
-      url.pathname === '/.well-known/oauth-protected-resource/mcp')
-  ) {
-    return buildOAuthProtectedResourceResponse(env, hubConfig, request.url);
   }
 
   if (url.pathname === '/mcp') {

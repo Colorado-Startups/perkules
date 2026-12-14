@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure dual-spec MCP core (2026-07-28 stateless server/discover + 2025-06-18 initialize),
-// RFC 9728 OAuth Protected Resource metadata helper, and 5 read-only annotated Perkules tools.
+// Pure dual-spec MCP core (2026-07-28 stateless server/discover + 2025-06-18 initialize)
+// and 5 read-only annotated Perkules tools.
 // Zero Node builtins or import.meta.url so Cloudflare Workers and Node scripts share one module.
 
-import { AI_SURFACE_IDS, DEFAULT_MCP_URL, validateSafeMcpEndpoint } from './surfaces.ts';
+import { AI_SURFACE_IDS } from './surfaces.ts';
 
 export const REGISTRY_NAMESPACE = 'io.github.Colorado-Startups/perkules' as const;
 
@@ -144,15 +144,6 @@ export interface RequestProtocolMetadata {
   readonly resolvedVersion: ProtocolVersion;
   readonly supported: boolean;
   readonly source: 'header' | 'meta' | 'params' | 'default';
-}
-
-export interface ProtectedResourceMetadata {
-  readonly resource: string;
-  readonly authorization_servers?: readonly string[];
-  readonly scopes_supported?: readonly string[];
-  readonly bearer_methods_supported?: readonly ['header'];
-  readonly resource_name: string;
-  readonly resource_documentation: string;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -336,39 +327,9 @@ export function buildServerDiscoverResult(options: {
     },
     tools: PERKULES_MCP_TOOLS,
     auth: {
-      protectedResourceMetadataPath: '/.well-known/oauth-protected-resource',
       mode: 'public-read-only',
     },
     surfacesCount: AI_SURFACE_IDS.length,
     _meta: buildResponseMeta(options.meta, protocolVersion),
   };
-}
-
-export function buildProtectedResourceMetadata(options: {
-  resourceUrl?: string;
-  hubName?: string;
-  documentationUrl?: string;
-  authorizationServer?: string;
-} = {}): ProtectedResourceMetadata {
-  const resource = options.resourceUrl ?? DEFAULT_MCP_URL;
-  validateSafeMcpEndpoint(resource);
-  const docUrl = options.documentationUrl ?? 'https://github.com/Colorado-Startups/perkules';
-  validateSafeMcpEndpoint(docUrl);
-
-  const base: ProtectedResourceMetadata = {
-    resource,
-    resource_name: options.hubName ? `Perkules (${options.hubName})` : 'Perkules Community Perks Hub',
-    resource_documentation: docUrl,
-  };
-
-  if (options.authorizationServer) {
-    const authUrl = validateSafeMcpEndpoint(options.authorizationServer);
-    return {
-      ...base,
-      authorization_servers: [authUrl.origin],
-      scopes_supported: ['mcp:read'],
-      bearer_methods_supported: ['header'],
-    };
-  }
-  return base;
 }

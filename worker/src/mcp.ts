@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Perkules dual-spec Streamable HTTP MCP endpoint (/mcp) and RFC 9728 protected-resource card.
+// Perkules dual-spec Streamable HTTP MCP endpoint (/mcp).
 
 import {
   ALLOWED_AI_CLIENTS,
@@ -18,7 +18,6 @@ import {
   PERKULES_MCP_TOOLS,
   REGISTRY_NAMESPACE,
   SUPPORTED_PROTOCOL_VERSIONS,
-  buildProtectedResourceMetadata,
   buildProtocolResponseHeaders,
   buildResponseMeta,
   buildServerDiscoverResult,
@@ -72,7 +71,6 @@ export function buildMcpCard(env: WorkerEnv, hubConfig?: HubConfig, requestUrl?:
     mcp_protocol_version: env.MCP_PROTOCOL_VERSION || SUPPORTED_PROTOCOL_VERSIONS[0],
     supported_protocol_versions: [...SUPPORTED_PROTOCOL_VERSIONS],
     mcp_endpoint: mcpUrl,
-    oauth_protected_resource: `${new URL(mcpUrl).origin}/.well-known/oauth-protected-resource`,
     stack: ['GitHub', 'Cloudflare Workers + D1', 'Dual-Spec MCP'],
     privacy: {
       member_redemption_codes_exposed: false,
@@ -81,26 +79,6 @@ export function buildMcpCard(env: WorkerEnv, hubConfig?: HubConfig, requestUrl?:
     tools: MCP_TOOLS.map((t) => ({ name: t.name, title: t.title, annotations: t.annotations })),
     allowed_ai_clients: ALLOWED_AI_CLIENTS,
   };
-}
-
-export function buildOAuthProtectedResourceResponse(
-  env: WorkerEnv,
-  hubConfig?: HubConfig,
-  requestUrl?: string
-): Response {
-  const resourceUrl = resolveSafeMcpUrl(env, requestUrl);
-  const metadata = buildProtectedResourceMetadata({
-    resourceUrl,
-    hubName: hubConfig?.hubName ?? env.COMMUNITY_NAME,
-  });
-  return new Response(JSON.stringify(metadata, null, 2), {
-    status: 200,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'public, max-age=300',
-      ...MCP_CORS_HEADERS,
-    },
-  });
 }
 
 function rpcOk(

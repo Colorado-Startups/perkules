@@ -1,6 +1,6 @@
 # MCP and 13+ AI Desktops
 
-Every deployed hub serves `GET /mcp`, `GET /.well-known/oauth-protected-resource`, and read-only JSON-RPC 2.0 `POST /mcp` (`server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`).
+Every deployed hub serves `GET /mcp` and read-only JSON-RPC 2.0 `POST /mcp` (`server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`).
 
 ```mermaid
 flowchart LR
