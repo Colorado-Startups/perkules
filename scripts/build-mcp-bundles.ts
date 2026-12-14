@@ -67,7 +67,7 @@ export function runSelfTest(): void {
       assert.equal(disk, pkg.content);
     }
     const manifest = JSON.parse(fs.readFileSync(path.join(tmp, 'manifest.json'), 'utf8')) as { count: number };
-    assert.equal(manifest.count, 13);
+    assert.equal(manifest.count, AI_SURFACE_IDS.length);
 
     assert.throws(() => writeClientBundles({ endpointUrl: 'https://bad.cn/mcp', outDir: tmp }), /Blocked/);
     assert.throws(() => writeClientBundles({ endpointUrl: 'https://bard.google.com/mcp', outDir: tmp }), /Blocked/);

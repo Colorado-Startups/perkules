@@ -1,24 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure 13-surface AI Desktop config packager and PRC / Bard / Meta AI host guards.
+// AI Desktop config packager backed by @colorado-startups/character-kit/registry and PRC / Bard / Meta AI host guards.
 // Zero Node builtins or import.meta.url so Cloudflare Workers and Node share one module.
+
+import {
+  AI_CLIENTS,
+  PRC_BLOCKED_DOMAINS,
+  getClient,
+  isAllowedAiClient,
+  renderClientRecipe,
+  type ClientConfigFormat,
+} from '@colorado-startups/character-kit/registry';
 
 export const DEFAULT_MCP_URL = 'https://perkules.coloradostartups.workers.dev/mcp' as const;
 
-export const AI_SURFACE_IDS = [
-  'chatgpt',
-  'claude',
-  'm365-copilot',
-  'copilot',
-  'gemini',
-  'antigravity',
-  'grok-build',
-  'devin',
-  'opencode',
-  'lm-studio',
-  'anythingllm',
-  'goose',
-  'zed',
-] as const;
+const PLACEHOLDER_MCP_URL = 'https://mcp.invalid/mcp-placeholder' as const;
+
+export const AI_SURFACE_IDS: readonly string[] = Object.freeze([
+  ...new Set([...AI_CLIENTS.map((client) => client.id), 'gemini', 'anythingllm']),
+]);
 
 export type AiSurfaceId = (typeof AI_SURFACE_IDS)[number];
 
@@ -27,7 +26,7 @@ export interface SurfacePackage {
   readonly label: string;
   readonly transport: 'streamable-http' | 'stdio';
   readonly configPath: string;
-  readonly format: 'json' | 'toml' | 'yaml';
+  readonly format: ClientConfigFormat;
   readonly filename: string;
   readonly content: string;
 }
@@ -36,28 +35,21 @@ export interface SurfaceBuildOptions {
   readonly endpointUrl?: string;
   readonly serverName?: string;
   readonly title?: string;
+  readonly stdioPackage?: string;
   readonly stdioCommand?: string;
   readonly stdioArgs?: readonly string[];
 }
 
-export const BLOCKED_PRC_DOMAINS: readonly string[] = [
-  'baidu.com',
-  'bcebos.com',
-  'aliyun.com',
-  'aliyuncs.com',
-  'alibabacloud.com',
-  'tencent.com',
-  'qcloud.com',
-  'huaweicloud.com',
-  'volces.com',
-  'bytedance.com',
-  'deepseek.com',
-  'zhipuai.com',
-  'baichuan-ai.com',
-  'minimaxi.com',
-  'moonshot.ai',
-  'gitee.com',
-];
+export const BLOCKED_PRC_DOMAINS: readonly string[] = Object.freeze([
+  ...new Set([
+    ...PRC_BLOCKED_DOMAINS,
+    'bcebos.com',
+    'qcloud.com',
+    'huaweicloud.com',
+    'zhipuai.com',
+    'gitee.com',
+  ]),
+]);
 
 export const BLOCKED_DISCONTINUED_OR_DISALLOWED_HOSTS: readonly string[] = [
   'bard.google.com',
@@ -106,6 +98,7 @@ export function isBlockedPrcOrDisallowedHost(hostname: string): boolean {
     return true;
   }
   return (
+    !isAllowedAiClient(host) ||
     matchesDomainList(host, BLOCKED_PRC_DOMAINS) ||
     matchesDomainList(host, BLOCKED_DISCONTINUED_OR_DISALLOWED_HOSTS)
   );
@@ -113,11 +106,7 @@ export function isBlockedPrcOrDisallowedHost(hostname: string): boolean {
 
 export function isDisallowedAiClientName(name: string): boolean {
   const lower = name.trim().toLowerCase();
-  return (
-    /\bbard\b/.test(lower) ||
-    /\bmeta\s*ai\b/.test(lower) ||
-    /\b(deepseek|qwen|ernie|kimi|minimax|doubao|zhipu|baichuan|moonshot)\b/.test(lower)
-  );
+  return !isAllowedAiClient(name) || /\bbard\b/.test(lower) || /\bmeta\s*ai\b/.test(lower);
 }
 
 /** Validates an HTTPS MCP endpoint URL and blocks private/local hosts, .cn/PRC domains, Bard, and Meta AI. */
@@ -153,238 +142,139 @@ function jsonText(value: unknown): string {
 
 export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOptions = {}): SurfacePackage {
   const endpointUrl = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL).href;
-  const serverName = (options.serverName ?? 'perkules').replace(/[^a-z0-9_-]/gi, '') || 'perkules';
+  const serverName = (options.serverName ?? 'perkules').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'perkules';
   const title = options.title ?? 'Perkules Community Perks Hub';
-  const stdioCommand = options.stdioCommand ?? 'node';
-  const stdioArgs = options.stdioArgs ?? ['mcp/setup-server.ts'];
+  const normalizedSurface = String(surface || '').trim().toLowerCase();
+  const client = getClient(normalizedSurface);
+  if (!client) {
+    throw new Error(`Unsupported AI desktop surface: ${String(surface)}`);
+  }
 
-  switch (surface) {
-    case 'chatgpt':
+  const recipe = renderClientRecipe(client, {
+    slug: serverName,
+    name: title,
+    mcpUrl: PLACEHOLDER_MCP_URL,
+    ...(options.stdioPackage ? { stdioPackage: options.stdioPackage } : {}),
+  });
+
+  if (normalizedSurface === 'gemini') {
+    return {
+      id: 'gemini',
+      label: 'Gemini CLI',
+      transport: 'streamable-http',
+      configPath: '~/.gemini/settings.json',
+      format: 'json',
+      filename: 'gemini.json',
+      content: jsonText({ mcpServers: { [serverName]: { httpUrl: endpointUrl } } }),
+    };
+  }
+
+  if (normalizedSurface === 'anythingllm') {
+    return {
+      id: 'anythingllm',
+      label: 'AnythingLLM',
+      transport: 'streamable-http',
+      configPath: 'plugins/anythingllm_mcp_servers.json',
+      format: 'json',
+      filename: 'anythingllm.json',
+      content: jsonText({ mcpServers: { [serverName]: { type: 'streamable', url: endpointUrl } } }),
+    };
+  }
+
+  if (normalizedSurface === 'm365-copilot') {
+    return {
+      id: client.id,
+      label: client.name,
+      transport: 'streamable-http',
+      configPath: 'appPackage/ai-plugin.json',
+      format: 'json',
+      filename: 'm365-copilot.json',
+      content: jsonText({
+        schema_version: 'v2.4',
+        name_for_human: title,
+        description_for_human:
+          'Perkules is an open-source topic-first perks hub and AI agent verified from first-party sources.',
+        namespace: serverName,
+        runtimes: [
+          {
+            type: 'RemoteMCPServer',
+            auth: { type: 'None' },
+            spec: { url: endpointUrl },
+          },
+        ],
+      }),
+    };
+  }
+
+  const ext = client.configFormat === 'toml' ? 'toml' : client.configFormat === 'yaml' ? 'yaml' : 'json';
+  const claudeConfigPath = '~/Library/Application Support/Claude/claude_desktop_config.json';
+
+  if (options.stdioPackage && recipe.stdioConfig) {
+    return {
+      id: client.id,
+      label: client.name,
+      transport: 'stdio',
+      configPath: normalizedSurface === 'claude' ? claudeConfigPath : client.configPath,
+      format: client.configFormat,
+      filename: `${client.id}.${ext}`,
+      content: `${recipe.stdioConfig}\n`,
+    };
+  }
+
+  if (normalizedSurface === 'claude') {
+    const configPath = claudeConfigPath;
+    if (options.stdioCommand || options.stdioArgs) {
       return {
-        id: surface,
-        label: 'ChatGPT / Codex',
-        transport: 'streamable-http',
-        configPath: '~/.codex/config.toml',
-        format: 'toml',
-        filename: 'chatgpt-codex.toml',
-        content: [`[mcp_servers.${serverName}]`, `url = "${endpointUrl}"`, 'enabled = true', ''].join('\n'),
-      };
-    case 'claude':
-      return {
-        id: surface,
-        label: 'Claude Desktop',
+        id: client.id,
+        label: client.name,
         transport: 'stdio',
-        configPath: '~/Library/Application Support/Claude/claude_desktop_config.json',
+        configPath,
         format: 'json',
-        filename: 'claude-desktop.json',
+        filename: `${client.id}.json`,
         content: jsonText({
           mcpServers: {
             [serverName]: {
-              command: stdioCommand,
-              args: [...stdioArgs],
+              command: options.stdioCommand ?? 'node',
+              args: [...(options.stdioArgs ?? ['mcp/setup-server.ts'])],
               env: {},
             },
           },
         }),
       };
-    case 'm365-copilot':
-      return {
-        id: surface,
-        label: 'Microsoft 365 Copilot',
-        transport: 'streamable-http',
-        configPath: 'appPackage/ai-plugin.json',
-        format: 'json',
-        filename: 'm365-copilot.json',
-        content: jsonText({
-          schema_version: 'v2.4',
-          name_for_human: title,
-          description_for_human:
-            'Perkules is an open-source topic-first perks hub and AI agent verified from first-party sources.',
-          namespace: serverName,
-          runtimes: [
-            {
-              type: 'RemoteMCPServer',
-              auth: { type: 'None' },
-              spec: { url: endpointUrl },
-            },
-          ],
-        }),
-      };
-    case 'copilot':
-      return {
-        id: surface,
-        label: 'GitHub Copilot',
-        transport: 'streamable-http',
-        configPath: '.vscode/mcp.json',
-        format: 'json',
-        filename: 'github-copilot.json',
-        content: jsonText({
-          servers: {
-            [serverName]: {
-              type: 'http',
-              url: endpointUrl,
-            },
-          },
-        }),
-      };
-    case 'gemini':
-      return {
-        id: surface,
-        label: 'Gemini CLI',
-        transport: 'streamable-http',
-        configPath: '~/.gemini/settings.json',
-        format: 'json',
-        filename: 'gemini.json',
-        content: jsonText({
-          mcpServers: {
-            [serverName]: {
-              httpUrl: endpointUrl,
-            },
-          },
-        }),
-      };
-    case 'antigravity':
-      return {
-        id: surface,
-        label: 'Antigravity',
-        transport: 'streamable-http',
-        configPath: '~/.gemini/antigravity/mcp_config.json',
-        format: 'json',
-        filename: 'antigravity.json',
-        content: jsonText({
-          mcpServers: {
-            [serverName]: {
-              serverUrl: endpointUrl,
-            },
-          },
-        }),
-      };
-    case 'grok-build':
-      return {
-        id: surface,
-        label: 'Grok Build',
-        transport: 'streamable-http',
-        configPath: '.grok/mcp.json',
-        format: 'json',
-        filename: 'grok-build.json',
-        content: jsonText({
-          mcpServers: {
-            [serverName]: {
-              transport: 'streamable-http',
-              url: endpointUrl,
-            },
-          },
-        }),
-      };
-    case 'devin':
-      return {
-        id: surface,
-        label: 'Devin',
-        transport: 'streamable-http',
-        configPath: '~/.devin/mcp.json',
-        format: 'json',
-        filename: 'devin.json',
-        content: jsonText({
-          mcpServers: {
-            [serverName]: {
-              type: 'http',
-              url: endpointUrl,
-              readOnly: true,
-            },
-          },
-        }),
-      };
-    case 'opencode':
-      return {
-        id: surface,
-        label: 'OpenCode',
-        transport: 'streamable-http',
-        configPath: '~/.config/opencode/opencode.json',
-        format: 'json',
-        filename: 'opencode.json',
-        content: jsonText({
-          mcp: {
-            [serverName]: {
-              type: 'remote',
-              url: endpointUrl,
-              enabled: true,
-            },
-          },
-        }),
-      };
-    case 'lm-studio':
-      return {
-        id: surface,
-        label: 'LM Studio',
-        transport: 'streamable-http',
-        configPath: '~/.lmstudio/mcp.json',
-        format: 'json',
-        filename: 'lm-studio.json',
-        content: jsonText({
-          mcpServers: {
-            [serverName]: {
-              url: endpointUrl,
-            },
-          },
-        }),
-      };
-    case 'anythingllm':
-      return {
-        id: surface,
-        label: 'AnythingLLM',
-        transport: 'streamable-http',
-        configPath: 'plugins/anythingllm_mcp_servers.json',
-        format: 'json',
-        filename: 'anythingllm.json',
-        content: jsonText({
-          mcpServers: {
-            [serverName]: {
-              type: 'streamable',
-              url: endpointUrl,
-            },
-          },
-        }),
-      };
-    case 'goose':
-      return {
-        id: surface,
-        label: 'Goose',
-        transport: 'streamable-http',
-        configPath: '~/.config/goose/config.yaml',
-        format: 'yaml',
-        filename: 'goose.yaml',
-        content: [
-          'extensions:',
-          `  ${serverName}:`,
-          '    enabled: true',
-          '    type: streamable_http',
-          `    name: ${serverName}`,
-          `    uri: ${endpointUrl}`,
-          '',
-        ].join('\n'),
-      };
-    case 'zed':
-      return {
-        id: surface,
-        label: 'Zed',
-        transport: 'stdio',
-        configPath: '~/.config/zed/settings.json',
-        format: 'json',
-        filename: 'zed.json',
-        content: jsonText({
-          context_servers: {
-            [serverName]: {
-              command: {
-                path: stdioCommand,
-                args: [...stdioArgs],
-              },
-            },
-          },
-        }),
-      };
-    default:
-      throw new Error(`Unsupported AI desktop surface: ${String(surface)}`);
+    }
+    const bridgeRecipe = renderClientRecipe(client, {
+      slug: serverName,
+      name: title,
+      mcpUrl: PLACEHOLDER_MCP_URL,
+      stdioPackage: 'mcp-remote',
+    });
+    const parsedStdio = JSON.parse(bridgeRecipe.stdioConfig ?? '{}') as {
+      mcpServers?: Record<string, { command: string; args: string[] }>;
+    };
+    const entry = parsedStdio.mcpServers?.[serverName];
+    if (entry && Array.isArray(entry.args)) {
+      entry.args = [...entry.args, endpointUrl];
+    }
+    return {
+      id: client.id,
+      label: client.name,
+      transport: 'stdio',
+      configPath,
+      format: 'json',
+      filename: `${client.id}.json`,
+      content: jsonText(parsedStdio),
+    };
   }
+
+  return {
+    id: client.id,
+    label: client.name,
+    transport: client.transports.includes('streamable-http') ? 'streamable-http' : 'stdio',
+    configPath: client.configPath,
+    format: client.configFormat,
+    filename: `${client.id}.${ext}`,
+    content: `${recipe.remoteConfig.replaceAll(PLACEHOLDER_MCP_URL, () => endpointUrl)}\n`,
+  };
 }
 
 export function buildAllSurfaceConfigs(options: SurfaceBuildOptions = {}): SurfacePackage[] {

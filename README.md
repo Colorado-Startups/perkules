@@ -21,7 +21,7 @@ flowchart LR
   BP["1. blueprints/perkules.yaml<br/>+ AI Discovery / Sponsor PRs"] --> W["2. Cloudflare Worker (SSR + API + Dual-Spec /mcp)"]
   SC["GitHub Actions Freshness<br/>(HMAC-SHA256 Webhook)"] --> W
   W --> D1["Cloudflare D1 ($0 Cardless SQLite)"]
-  W --> MCP["3. Remote /mcp -> 13+ AI Desktop Apps"]
+  W --> MCP["3. Remote /mcp -> 14+ AI Desktop Apps"]
 ```
 
 ## Capabilities
@@ -31,8 +31,8 @@ flowchart LR
 | Declarative blueprint | [`blueprints/perkules.yaml`](blueprints/perkules.yaml) | Custom topic, community name, dynamic buckets & categories, member gating, topic-adaptive Savings Vault tiers | Apache-2.0 |
 | Cardless D1 schema | [`worker/migrations/`](worker/migrations/0001_init.sql) | Safe `0001..0003` migrations for perks, member claims, `hub_config`, and trap checks with zero R2 billing gate | Apache-2.0 |
 | Domain & redaction engine | [`worker/src/domain.ts`](worker/src/domain.ts) | Eligibility matcher (`yes`, `check`, `no`), card/overage/training trap detector, strict `/mcp` code redaction, HMAC-SHA256 sync | Apache-2.0 |
-| Dual-spec Remote `/mcp` | [`worker/src/mcp.ts`](worker/src/mcp.ts) | Streamable HTTP `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`), 5 annotated read-only tools | Apache-2.0 |
-| Local Setup MCP & packager | [`mcp/setup-server.ts`](mcp/setup-server.ts) | Local stdio MCP for pure topic discovery plus 13+ AI Desktop config bundles blocking `.cn`/PRC, Bard, Meta AI, and private IPs | Apache-2.0 |
+| Dual-spec Remote `/mcp` | [`worker/src/mcp.ts`](worker/src/mcp.ts) | Streamable HTTP `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`) via `@colorado-startups/character-kit/worker`, 5 annotated read-only tools | Apache-2.0 |
+| Local Setup MCP & packager | [`mcp/setup-server.ts`](mcp/setup-server.ts) | Local stdio MCP for pure topic discovery plus 14+ AI Desktop config bundles via `@colorado-startups/character-kit/registry` blocking `.cn`/PRC, Bard, Meta AI, and private IPs | Apache-2.0 |
 | Free Linux Desktop (5 Labors) | [`desktop/src-tauri/`](desktop/src-tauri/Cargo.toml) | Thin Tauri 2 + Brand Navy UI guiding L0..L5 (850 XP, 3-Head Hydra Boss) into `.AppImage`, `.deb`, and Flatpak builds | Apache-2.0 |
 | Brand Navy SSR UI | [`worker/src/html.ts`](worker/src/html.ts) | Zero-JS accessible Brand Navy (`#001970`) directory, Savings Vault HUD, `/favicon.ico`, and strict `script-src 'none'` CSP | Apache-2.0 |
 
@@ -50,8 +50,8 @@ flowchart LR
 Requirements: Node.js 24+ and Wrangler CLI (plus Rust 1.92+ only when building the Linux desktop binary).
 
 ```bash
-# 1. Run checks, TypeScript, script self-tests, and unit suites
-node tools/checks.ts && npx tsc --noEmit && npm run scripts:self-test && npm test
+# 1. Install dependencies, run checks, TypeScript, script self-tests, and unit suites
+npm ci && node tools/checks.ts && npx tsc --noEmit && npm run scripts:self-test && npm test
 
 # 2. Apply local D1 migrations and preview locally
 cd worker
@@ -65,9 +65,9 @@ npx wrangler secret put SYNC_WEBHOOK_SECRET
 npx wrangler deploy
 ```
 
-## Streamable HTTP `/mcp` & 13+ AI Desktops
+## Streamable HTTP `/mcp` & 14+ AI Desktops
 
-Point `ChatGPT / Codex`, `Claude`, `Microsoft 365 Copilot`, `GitHub Copilot`, `Gemini`, `Antigravity`, `Grok Build`, `Devin`, `OpenCode`, `LM Studio`, `AnythingLLM`, `Goose`, or `Zed` at `https://<your-worker-domain>/mcp` (`io.github.Colorado-Startups/perkules`):
+Point any of the 14+ AI Desktops backed by `@colorado-startups/character-kit/registry` (Claude, ChatGPT / Codex, Antigravity / Gemini, GitHub Copilot, Cursor, Goose, and more) at `https://<your-worker-domain>/mcp` (`io.github.Colorado-Startups/perkules`):
 
 - `GET /mcp`: Machine-readable server card with supported tools, buckets, and privacy policy.
 - `POST /mcp`: JSON-RPC 2.0 `server/discover`, `initialize`, `tools/list`, and `tools/call` (`list_perks`, `match_perks`, `check_perk_traps`, `get_savings_summary`, `compare_perks`).

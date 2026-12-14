@@ -11,39 +11,108 @@ import {
 } from '../surfaces.ts';
 import { handleSetupMessage } from '../setup-server.ts';
 
-test('13+ AI Desktop packager emits valid ChatGPT/Codex, Grok Build, and stdio/HTTP configs', () => {
+test('AI Desktop packager emits valid registry-backed configs, stdio/M365/Gemini/AnythingLLM shapes, and query URLs', () => {
   const packages = buildAllSurfaceConfigs({
     endpointUrl: 'https://perks.example.org/mcp',
     serverName: 'perkules',
     title: 'Example Perks',
   });
-  assert.equal(packages.length, 13);
+  assert.equal(packages.length, AI_SURFACE_IDS.length);
+  assert.ok(packages.length >= 13);
   assert.deepEqual(
     packages.map((p) => p.id),
     [...AI_SURFACE_IDS]
   );
 
-  const chatgpt = packages.find((p) => p.id === 'chatgpt')!;
-  assert.ok(chatgpt.content.includes('[mcp_servers.perkules]'));
-  assert.ok(chatgpt.content.includes('url = "https://perks.example.org/mcp"'));
+  const openai = packages.find((p) => p.id === 'openai')!;
+  assert.ok(openai.content.includes('[mcp_servers.perkules]'));
+  assert.ok(openai.content.includes('url = "https://perks.example.org/mcp"'));
+  assert.equal(buildSurfaceConfig('chatgpt', { endpointUrl: 'https://perks.example.org/mcp' }).id, 'openai');
 
-  const grok = packages.find((p) => p.id === 'grok-build')!;
-  const grokJson = JSON.parse(grok.content) as { mcpServers: { perkules: { transport: string; url: string } } };
-  assert.equal(grokJson.mcpServers.perkules.transport, 'streamable-http');
+  const grok = packages.find((p) => p.id === 'grok')!;
+  assert.equal(grok.format, 'toml');
+  assert.ok(grok.content.includes('[mcp_servers.perkules]'));
+  assert.ok(grok.content.includes('url = "https://perks.example.org/mcp"'));
+  assert.equal(buildSurfaceConfig('grok-build', { endpointUrl: 'https://perks.example.org/mcp' }).id, 'grok');
 
   const claude = packages.find((p) => p.id === 'claude')!;
-  const claudeJson = JSON.parse(claude.content) as { mcpServers: { perkules: { args: string[] } } };
-  assert.deepEqual(claudeJson.mcpServers.perkules.args, ['mcp/setup-server.ts']);
+  assert.equal(claude.transport, 'stdio');
+  assert.equal(claude.configPath, '~/Library/Application Support/Claude/claude_desktop_config.json');
+  const claudeJson = JSON.parse(claude.content) as {
+    mcpServers: { perkules: { command: string; args: string[] } };
+  };
+  assert.equal(claudeJson.mcpServers.perkules.command, 'npx');
+  assert.deepEqual(claudeJson.mcpServers.perkules.args, ['-y', 'mcp-remote', 'https://perks.example.org/mcp']);
+
+  const claudePkg = buildSurfaceConfig('claude', {
+    endpointUrl: 'https://perks.example.org/mcp',
+    stdioPackage: '@colorado-startups/perkules',
+  });
+  assert.equal(claudePkg.transport, 'stdio');
+  const claudePkgJson = JSON.parse(claudePkg.content) as {
+    mcpServers: { perkules: { command: string; args: string[] } };
+  };
+  assert.equal(claudePkgJson.mcpServers.perkules.command, 'npx');
+  assert.deepEqual(claudePkgJson.mcpServers.perkules.args, ['-y', '@colorado-startups/perkules']);
+
+  const m365 = packages.find((p) => p.id === 'm365-copilot')!;
+  assert.equal(m365.configPath, 'appPackage/ai-plugin.json');
+  assert.equal(m365.format, 'json');
+  const m365Json = JSON.parse(m365.content) as {
+    schema_version: string;
+    runtimes: Array<{ type: string; auth: { type: string }; spec: { url: string } }>;
+  };
+  assert.equal(m365Json.schema_version, 'v2.4');
+  assert.equal(m365Json.runtimes[0]?.type, 'RemoteMCPServer');
+  assert.equal(m365Json.runtimes[0]?.auth.type, 'None');
+  assert.equal(m365Json.runtimes[0]?.spec.url, 'https://perks.example.org/mcp');
+
+  const gemini = packages.find((p) => p.id === 'gemini')!;
+  assert.equal(gemini.configPath, '~/.gemini/settings.json');
+  const geminiJson = JSON.parse(gemini.content) as { mcpServers: { perkules: { httpUrl: string } } };
+  assert.equal(geminiJson.mcpServers.perkules.httpUrl, 'https://perks.example.org/mcp');
+
+  const anythingllm = packages.find((p) => p.id === 'anythingllm')!;
+  assert.equal(anythingllm.configPath, 'plugins/anythingllm_mcp_servers.json');
+  const anythingJson = JSON.parse(anythingllm.content) as {
+    mcpServers: { perkules: { type: string; url: string } };
+  };
+  assert.equal(anythingJson.mcpServers.perkules.type, 'streamable');
+  assert.equal(anythingJson.mcpServers.perkules.url, 'https://perks.example.org/mcp');
+
+  const queryPackages = buildAllSurfaceConfigs({
+    endpointUrl: 'https://perks.example.org/mcp?a=1&b=2',
+    serverName: 'perkules',
+  });
+  for (const pkg of queryPackages) {
+    assert.ok(pkg.content.includes('https://perks.example.org/mcp?a=1&b=2'));
+    if (pkg.format === 'json' || pkg.format === 'portal') {
+      assert.doesNotThrow(() => JSON.parse(pkg.content));
+    }
+  }
 
   for (const pkg of packages) {
-    if (pkg.format === 'json') {
+    if (pkg.format === 'json' || pkg.format === 'portal') {
       assert.doesNotThrow(() => JSON.parse(pkg.content));
     }
   }
 });
 
 test('endpoint guard blocks PRC-hosted domains, Bard, Meta AI, and private hosts', () => {
-  for (const host of ['deepseek.com', 'qwen.aliyun.com', 'foo.cn', 'bard.google.com', 'meta.ai', '127.0.0.1']) {
+  for (const host of [
+    'deepseek.com',
+    'qwen.aliyun.com',
+    'foo.cn',
+    'bcebos.com',
+    'qcloud.com',
+    'huaweicloud.com',
+    'zhipuai.com',
+    'gitee.com',
+    'glm.example.org',
+    'bard.google.com',
+    'meta.ai',
+    '127.0.0.1',
+  ]) {
     assert.equal(isBlockedPrcOrDisallowedHost(host), true, `expected blocked: ${host}`);
     assert.throws(() => validateSafeMcpEndpoint(`https://${host}/mcp`));
   }

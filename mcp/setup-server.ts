@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LEGACY_PROTOCOL_VERSION } from '@colorado-startups/character-kit/worker';
 import { DISCLOSURE, SUPPORTED_PROTOCOL_VERSIONS, negotiateProtocolVersion } from './core.ts';
 import { AI_SURFACE_IDS, buildAllSurfaceConfigs, buildSurfaceConfig, type AiSurfaceId } from './surfaces.ts';
 import { SLUG_RE, validatePerkCatalog } from '../scripts/discover_verify.ts';
@@ -70,7 +71,7 @@ export const SETUP_TOOLS = [
   {
     name: 'export_client_bundles',
     title: 'Export AI Desktop Bundles',
-    description: 'Generate verified MCP client config files for all 13+ AI Desktop clients targeting a safe https:// /mcp URL.',
+    description: 'Generate verified MCP client config files for all AI Desktop clients in the registry targeting a safe https:// /mcp URL.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: 'object',
@@ -336,9 +337,9 @@ export async function runSelfTest(): Promise<void> {
     jsonrpc: '2.0',
     id: 1,
     method: 'initialize',
-    params: { protocolVersion: '2025-06-18' },
+    params: { protocolVersion: LEGACY_PROTOCOL_VERSION },
   }) as { result: { protocolVersion: string } };
-  assert.equal((SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(init.result.protocolVersion), true);
+  assert.equal(SUPPORTED_PROTOCOL_VERSIONS.includes(init.result.protocolVersion), true);
 
   const bp = handleSetupMessage({
     jsonrpc: '2.0',
@@ -359,7 +360,7 @@ export async function runSelfTest(): Promise<void> {
     method: 'tools/call',
     params: { name: 'export_client_bundles', arguments: { endpointUrl: 'https://perks.example.org/mcp' } },
   }) as { result: { structuredContent: { count: number } } };
-  assert.equal(bundles.result.structuredContent.count, 13);
+  assert.equal(bundles.result.structuredContent.count, AI_SURFACE_IDS.length);
 
   const blocked = handleSetupMessage({
     jsonrpc: '2.0',
