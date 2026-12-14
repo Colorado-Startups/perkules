@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Core Perkules domain model, topic-agnostic eligibility matcher, trap inspector, public code redaction, and HMAC guards.
 
+import { AI_CLIENTS } from '@colorado-startups/character-kit/registry';
+
 export type PerkBucket = string;
 export type PerkCategory = string;
 export type VaultMode = 'dollar' | 'count';
@@ -11,21 +13,7 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export const CO_BRAND_LINE = 'Powered by Perkules on Cloudflare Free Edge';
 export const SLUG_RE = /^[a-z0-9][a-z0-9_-]*$/;
 
-export const ALLOWED_AI_CLIENTS = Object.freeze([
-  'ChatGPT / Codex',
-  'Claude Desktop',
-  'Microsoft 365 Copilot',
-  'GitHub Copilot',
-  'Gemini CLI',
-  'Antigravity',
-  'Grok Build',
-  'Devin',
-  'OpenCode',
-  'LM Studio',
-  'AnythingLLM',
-  'Goose',
-  'Zed',
-]);
+export const ALLOWED_AI_CLIENTS: readonly string[] = Object.freeze(AI_CLIENTS.map((client) => client.name));
 
 export interface SavingsTier {
   readonly id: string;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure dual-spec MCP core (2026-07-28 stateless server/discover + 2025-06-18 initialize)
+// Pure dual-spec MCP core (stateless server/discover + initialize)
 // and 5 read-only annotated Perkules tools.
 // Zero Node builtins or import.meta.url so Cloudflare Workers and Node scripts share one module.
 
+import { DUAL_SPEC_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION } from '@colorado-startups/character-kit/worker';
 import { AI_SURFACE_IDS } from './surfaces.ts';
 
 export const REGISTRY_NAMESPACE = 'io.github.Colorado-Startups/perkules' as const;
@@ -10,7 +11,7 @@ export const REGISTRY_NAMESPACE = 'io.github.Colorado-Startups/perkules' as cons
 export const DISCLOSURE =
   'Perkules is an open-source topic-first perks hub and AI agent run by its community maintainer on Cloudflare Free Edge with zero plaintext redemption codes exposed.' as const;
 
-export const SUPPORTED_PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'] as const;
+export const SUPPORTED_PROTOCOL_VERSIONS = DUAL_SPEC_PROTOCOL_VERSIONS;
 export type ProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];
 
 export interface ToolDefinition {
@@ -151,11 +152,11 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 export function isProtocolVersion(value: unknown): value is ProtocolVersion {
-  return typeof value === 'string' && (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(value);
+  return typeof value === 'string' && SUPPORTED_PROTOCOL_VERSIONS.includes(value);
 }
 
 export function negotiateProtocolVersion(requested?: unknown): ProtocolVersion {
-  return isProtocolVersion(requested) ? requested : SUPPORTED_PROTOCOL_VERSIONS[0];
+  return isProtocolVersion(requested) ? requested : LATEST_PROTOCOL_VERSION;
 }
 
 export function extractRequestProtocolMetadata(raw: unknown, headerVersion?: string | null): RequestProtocolMetadata {
@@ -204,7 +205,7 @@ export function extractRequestProtocolMetadata(raw: unknown, headerVersion?: str
 
   return {
     requestedVersion: null,
-    resolvedVersion: SUPPORTED_PROTOCOL_VERSIONS[0],
+    resolvedVersion: LATEST_PROTOCOL_VERSION,
     supported: true,
     source: 'default',
   };
@@ -306,7 +307,7 @@ export function buildServerDiscoverResult(options: {
   topic: string;
   version: string;
 }): Record<string, unknown> {
-  const protocolVersion = options.meta.source === 'default' ? '2026-07-28' : options.meta.resolvedVersion;
+  const protocolVersion = options.meta.source === 'default' ? LATEST_PROTOCOL_VERSION : options.meta.resolvedVersion;
   return {
     resultType: 'complete',
     protocolVersion,

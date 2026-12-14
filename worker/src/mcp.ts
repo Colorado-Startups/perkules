@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Perkules dual-spec Streamable HTTP MCP endpoint (/mcp).
 
+import { LATEST_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION } from '@colorado-startups/character-kit/worker';
 import {
   ALLOWED_AI_CLIENTS,
   CO_BRAND_LINE,
@@ -68,7 +69,7 @@ export function buildMcpCard(env: WorkerEnv, hubConfig?: HubConfig, requestUrl?:
     co_brand_line: CO_BRAND_LINE,
     disclosure: DISCLOSURE,
     vault_mode: hubConfig?.vaultMode ?? 'dollar',
-    mcp_protocol_version: env.MCP_PROTOCOL_VERSION || SUPPORTED_PROTOCOL_VERSIONS[0],
+    mcp_protocol_version: env.MCP_PROTOCOL_VERSION || LATEST_PROTOCOL_VERSION,
     supported_protocol_versions: [...SUPPORTED_PROTOCOL_VERSIONS],
     mcp_endpoint: mcpUrl,
     stack: ['GitHub', 'Cloudflare Workers + D1', 'Dual-Spec MCP'],
@@ -118,7 +119,7 @@ export async function handleMcpPost(
 ): Promise<Response> {
   const headerVersion = request.headers.get('MCP-Protocol-Version');
   const mcpParams = extractMcpParamHeaders(request.headers);
-  const defaultHeaders = buildProtocolResponseHeaders(SUPPORTED_PROTOCOL_VERSIONS[0], mcpParams);
+  const defaultHeaders = buildProtocolResponseHeaders(LATEST_PROTOCOL_VERSION, mcpParams);
 
   const bodyResult = await readBoundedText(request);
   if (!bodyResult.ok) {
@@ -173,14 +174,14 @@ export async function handleMcpPost(
       version: SERVICE_VERSION,
     });
     const discoverHeaders = buildProtocolResponseHeaders(
-      meta.source === 'default' ? '2026-07-28' : meta.resolvedVersion,
+      meta.source === 'default' ? LATEST_PROTOCOL_VERSION : meta.resolvedVersion,
       mcpParams
     );
     return rpcOk(id, discoverResult, discoverHeaders);
   }
 
   if (method === 'initialize') {
-    const requestedInit = params.protocolVersion ?? meta.requestedVersion ?? env.MCP_PROTOCOL_VERSION ?? '2025-06-18';
+    const requestedInit = params.protocolVersion ?? meta.requestedVersion ?? env.MCP_PROTOCOL_VERSION ?? LEGACY_PROTOCOL_VERSION;
     const negotiated = negotiateProtocolVersion(requestedInit);
     const initHeaders = buildProtocolResponseHeaders(negotiated, mcpParams);
     return rpcOk(

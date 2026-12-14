@@ -11,32 +11,36 @@ import {
 } from '../surfaces.ts';
 import { handleSetupMessage } from '../setup-server.ts';
 
-test('13+ AI Desktop packager emits valid ChatGPT/Codex, Grok Build, and stdio/HTTP configs', () => {
+test('AI Desktop packager emits valid registry-backed OpenAI/ChatGPT, Grok, and Claude configs', () => {
   const packages = buildAllSurfaceConfigs({
     endpointUrl: 'https://perks.example.org/mcp',
     serverName: 'perkules',
     title: 'Example Perks',
   });
-  assert.equal(packages.length, 13);
+  assert.equal(packages.length, AI_SURFACE_IDS.length);
+  assert.ok(packages.length >= 13);
   assert.deepEqual(
     packages.map((p) => p.id),
     [...AI_SURFACE_IDS]
   );
 
-  const chatgpt = packages.find((p) => p.id === 'chatgpt')!;
-  assert.ok(chatgpt.content.includes('[mcp_servers.perkules]'));
-  assert.ok(chatgpt.content.includes('url = "https://perks.example.org/mcp"'));
+  const openai = packages.find((p) => p.id === 'openai')!;
+  assert.ok(openai.content.includes('[mcp_servers.perkules]'));
+  assert.ok(openai.content.includes('url = "https://perks.example.org/mcp"'));
+  assert.equal(buildSurfaceConfig('chatgpt', { endpointUrl: 'https://perks.example.org/mcp' }).id, 'openai');
 
-  const grok = packages.find((p) => p.id === 'grok-build')!;
-  const grokJson = JSON.parse(grok.content) as { mcpServers: { perkules: { transport: string; url: string } } };
-  assert.equal(grokJson.mcpServers.perkules.transport, 'streamable-http');
+  const grok = packages.find((p) => p.id === 'grok')!;
+  assert.equal(grok.format, 'toml');
+  assert.ok(grok.content.includes('[mcp_servers.perkules]'));
+  assert.ok(grok.content.includes('url = "https://perks.example.org/mcp"'));
+  assert.equal(buildSurfaceConfig('grok-build', { endpointUrl: 'https://perks.example.org/mcp' }).id, 'grok');
 
   const claude = packages.find((p) => p.id === 'claude')!;
-  const claudeJson = JSON.parse(claude.content) as { mcpServers: { perkules: { args: string[] } } };
-  assert.deepEqual(claudeJson.mcpServers.perkules.args, ['mcp/setup-server.ts']);
+  const claudeJson = JSON.parse(claude.content) as { mcpServers: { perkules: { url: string } } };
+  assert.equal(claudeJson.mcpServers.perkules.url, 'https://perks.example.org/mcp');
 
   for (const pkg of packages) {
-    if (pkg.format === 'json') {
+    if (pkg.format === 'json' || pkg.format === 'portal') {
       assert.doesNotThrow(() => JSON.parse(pkg.content));
     }
   }
