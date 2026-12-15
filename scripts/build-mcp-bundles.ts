@@ -7,7 +7,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AI_SURFACE_IDS, DEFAULT_MCP_URL, buildAllSurfaceConfigs, type SurfacePackage } from '../mcp/surfaces.ts';
+import { assertSafePublicUrl, buildZip } from '@colorado-startups/character-kit/pack';
+import {
+  AI_SURFACE_IDS,
+  DEFAULT_MCP_URL,
+  buildAllSurfaceConfigs,
+  validateSafeMcpEndpoint,
+  type SurfacePackage,
+} from '../mcp/surfaces.ts';
 
 const ROOT = path.dirname(path.dirname(path.resolve(fileURLToPath(import.meta.url))));
 export const DEFAULT_OUT_DIR = path.join(ROOT, 'dist', 'directories');
@@ -25,8 +32,10 @@ export function writeClientBundles(options: {
   outDir?: string;
 } = {}): BundleBuildResult {
   const outDir = path.resolve(options.outDir ?? DEFAULT_OUT_DIR);
+  const endpointUrl = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL).href;
+  assertSafePublicUrl(endpointUrl);
   const packages = buildAllSurfaceConfigs({
-    endpointUrl: options.endpointUrl ?? DEFAULT_MCP_URL,
+    endpointUrl,
     serverName: options.serverName,
     title: options.title,
   });
@@ -36,7 +45,7 @@ export function writeClientBundles(options: {
   }
   const manifest = {
     schemaVersion: 1,
-    endpointUrl: options.endpointUrl ?? DEFAULT_MCP_URL,
+    endpointUrl,
     count: packages.length,
     clients: packages.map((p) => ({
       id: p.id,
@@ -47,8 +56,14 @@ export function writeClientBundles(options: {
       filename: p.filename,
     })),
   };
-  fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  return { endpointUrl: options.endpointUrl ?? DEFAULT_MCP_URL, outDir, packages };
+  const manifestJson = `${JSON.stringify(manifest, null, 2)}\n`;
+  fs.writeFileSync(path.join(outDir, 'manifest.json'), manifestJson, 'utf8');
+  const zipBytes = buildZip([
+    ...packages.map((p) => ({ path: p.filename, content: p.content })),
+    { path: 'manifest.json', content: manifestJson },
+  ]);
+  fs.writeFileSync(path.join(outDir, 'perkules-mcp-clients.zip'), zipBytes);
+  return { endpointUrl, outDir, packages };
 }
 
 export function runSelfTest(): void {
@@ -66,13 +81,25 @@ export function runSelfTest(): void {
       const disk = fs.readFileSync(path.join(tmp, pkg.filename), 'utf8');
       assert.equal(disk, pkg.content);
     }
-    const manifest = JSON.parse(fs.readFileSync(path.join(tmp, 'manifest.json'), 'utf8')) as { count: number };
+    const manifest = JSON.parse(fs.readFileSync(path.join(tmp, 'manifest.json'), 'utf8')) as {
+      count: number;
+      endpointUrl: string;
+    };
     assert.equal(manifest.count, AI_SURFACE_IDS.length);
+    assert.equal(manifest.endpointUrl, 'https://hub.example.org/mcp');
+
+    const zipBytes = fs.readFileSync(path.join(tmp, 'perkules-mcp-clients.zip'));
+    assert.ok(zipBytes.length > 100);
+    assert.equal(zipBytes.subarray(0, 4).toString('binary'), 'PK\x03\x04');
+    assert.ok(zipBytes.includes('manifest.json'));
+
+    const upperRes = writeClientBundles({ endpointUrl: 'HTTPS://hub.example.org/mcp', outDir: tmp });
+    assert.equal(upperRes.endpointUrl, 'https://hub.example.org/mcp');
 
     assert.throws(() => writeClientBundles({ endpointUrl: 'https://bad.cn/mcp', outDir: tmp }), /Blocked/);
     assert.throws(() => writeClientBundles({ endpointUrl: 'https://bard.google.com/mcp', outDir: tmp }), /Blocked/);
     assert.throws(() => writeClientBundles({ endpointUrl: 'https://meta.ai/mcp', outDir: tmp }), /Blocked/);
-    console.log('build-mcp-bundles.ts --self-test passed (5 assertions).');
+    console.log('build-mcp-bundles.ts --self-test passed (8 assertions).');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
