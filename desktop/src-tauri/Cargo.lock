@@ -526,6 +526,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "character-kit-core"
+version = "0.1.0"
+source = "git+https://github.com/Colorado-Startups/character-kit?tag=v1.1.4#4ba5c3597927f9c971a7584d2abeb2b05a4cd667"
+dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.3.4",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2908,6 +2923,7 @@ name = "perkules"
 version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
+ "character-kit-core",
  "getrandom 0.3.4",
  "keyring",
  "reqwest",
@@ -5752,4 +5768,3 @@ dependencies = [
  "syn 3.0.10",
  "winnow",
 ]
-
