@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertSafePublicUrl, buildZip } from '@colorado-startups/character-kit/pack';
 import { AI_SURFACE_IDS, DEFAULT_MCP_URL, buildAllSurfaceConfigs, type SurfacePackage } from '../mcp/surfaces.ts';
 
 const ROOT = path.dirname(path.dirname(path.resolve(fileURLToPath(import.meta.url))));
@@ -25,18 +26,20 @@ export function writeClientBundles(options: {
   outDir?: string;
 } = {}): BundleBuildResult {
   const outDir = path.resolve(options.outDir ?? DEFAULT_OUT_DIR);
+  const endpointUrl = options.endpointUrl ?? DEFAULT_MCP_URL;
   const packages = buildAllSurfaceConfigs({
-    endpointUrl: options.endpointUrl ?? DEFAULT_MCP_URL,
+    endpointUrl,
     serverName: options.serverName,
     title: options.title,
   });
+  assertSafePublicUrl(endpointUrl);
   fs.mkdirSync(outDir, { recursive: true });
   for (const pkg of packages) {
     fs.writeFileSync(path.join(outDir, pkg.filename), pkg.content, 'utf8');
   }
   const manifest = {
     schemaVersion: 1,
-    endpointUrl: options.endpointUrl ?? DEFAULT_MCP_URL,
+    endpointUrl,
     count: packages.length,
     clients: packages.map((p) => ({
       id: p.id,
@@ -47,8 +50,14 @@ export function writeClientBundles(options: {
       filename: p.filename,
     })),
   };
-  fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  return { endpointUrl: options.endpointUrl ?? DEFAULT_MCP_URL, outDir, packages };
+  const manifestJson = `${JSON.stringify(manifest, null, 2)}\n`;
+  fs.writeFileSync(path.join(outDir, 'manifest.json'), manifestJson, 'utf8');
+  const zipBytes = buildZip([
+    ...packages.map((p) => ({ path: p.filename, content: p.content })),
+    { path: 'manifest.json', content: manifestJson },
+  ]);
+  fs.writeFileSync(path.join(outDir, 'perkules-mcp-clients.zip'), zipBytes);
+  return { endpointUrl, outDir, packages };
 }
 
 export function runSelfTest(): void {
