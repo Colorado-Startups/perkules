@@ -32,7 +32,6 @@
     "HUB_TOPIC": "",
     "SITE_URL": "https://perks.example.org",
     "MEMBER_GATE_MODE": "email_domain",
-    "ALLOWED_MEMBER_DOMAINS": "",
-    "MCP_PROTOCOL_VERSION": "2025-06-18"
+    "ALLOWED_MEMBER_DOMAINS": ""
   }
 }
