@@ -27,4 +27,4 @@ flowchart TB
 | --- | --- | --- | --- |
 | **Edge API & UI** | Cloudflare Worker (`nodejs_compat`) | HTML catalog (`/, /perks/<id>`), JSON API (`/api/perks`, `/api/match`), `/mcp` (`server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`) | `$0` free plan, zero R2 bindings |
 | **Persistence** | Cloudflare D1 (`DB`) | Tables: `perks`, `perk_claims`, `freshness_runs`, `hub_config`, `d1_migrations` | 5 GB / 5M reads free tier |
-| **Desktop** | Tauri 2 (Linux `$0` AppImage / `.deb` / Flatpak) | `127.0.0.1:0` loopback PKCE OAuth (`oauth.rs`), deploy (`cloudflare.rs`), AI export (`bundle.rs`) | OS Keyring token storage in `lib.rs` |
+| **Desktop** | Tauri 2 (Linux `$0` AppImage / `.deb`; Flatpak planned) | `127.0.0.1:0` loopback PKCE OAuth (`oauth.rs`), deploy (`cloudflare.rs`), AI export (`bundle.rs`) | OS Keyring token storage in `lib.rs` |

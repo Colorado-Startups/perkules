@@ -1,0 +1,35 @@
+# AGENTS.md: rules for AI coding agents
+
+```mermaid
+flowchart LR
+  T{"Classify work"} -->|"Feature, improvement, refactor"| C["Board #32 mini-plan card"]
+  T -->|"Bug, error, quick fix"| I["Issue"]
+  C --> Branch["Branch off main"]
+  I --> Branch
+  Branch --> Verify["checks + typecheck + tests"]
+  Verify --> Sign["git commit -s (DCO)"]
+  Sign --> PR["Draft PR -> CI -> Review at Head SHA -> Squash Merge"]
+```
+
+| # | Rule | Enforced by |
+| --- | --- | --- |
+| 1 | Never push directly to `main`, never force-push | Repository rules & review |
+| 2 | Run `npm run checks && npm run typecheck && npm test` before every push | `.github/workflows/ci.yml` |
+| 3 | Zero em dashes, zero en dashes, zero real email addresses, zero contact data, zero secrets | `tools/checks.ts` + `tools/secret_scan.sh` |
+| 4 | Shared `@colorado-startups/character-kit` is the only runtime dependency; strict TypeScript (`erasableSyntaxOnly: true`) | `package.json` + `tsconfig.json` |
+| 5 | Disclose **Perkules** and **Perkus** as open-source AI agent projects from Colorado Startups | Review |
+| 6 | Keep store pricing, Apple/Microsoft signing, private repo names and commercial terms out of this public repo | `tools/checks.ts` private terms |
+| 7 | Never expose member redemption codes in SSR, `/api/perks` or `/mcp` | `worker/test/worker.test.ts` |
+| 8 | Sign off every commit (`git commit -s`) | `.github/dco.yml` |
+
+## Work tracking
+
+| Work | Home | Required content |
+| --- | --- | --- |
+| Feature, improvement, substantial refactor | [Board #32](https://github.com/orgs/Colorado-Startups/projects/32) mini-plan card, one per session | Outcome, scope and non-goals, dependencies, testable acceptance, evidence |
+| Bug, error, quick fix | Issue in this repo, off the board | Expected vs actual, reproduction, bounded fix, acceptance |
+| Complex bug | Issue stays canonical; link any refactor card it needs | Never relabel a defect as a feature |
+| Local cleanup | Inside the current card or Issue | Understand callers and cross-file effects first |
+| Done work | Leaves the board; merged PRs and releases are the record | Delete history-only cards after moving any still-needed requirement |
+
+Catalog data comes from [`Colorado-Startups/perks`](https://github.com/Colorado-Startups/perks) (Board #16). Wiki source lives in `docs/wiki/` and is pushed to the GitHub Wiki after merge.
