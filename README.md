@@ -11,7 +11,7 @@
 
 Open-source, topic-first perks hub and free Linux desktop installer running inside **three `$0` ecosystems**: `GitHub + Cloudflare Free Edge (Workers + D1, zero R2 card gate) + AI Desktop MCP`. Enter any custom topic, and your AI Desktop discovers first-party `https://` offers into validated GitHub PRs while Actions runs weekly freshness checks and HMAC-SHA256 D1 syncs.
 
-> **Colorado Startups note:** **Perkus** serves Colorado Startups' own public catalog at [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) and [`/mcp/perkus`](https://coloradostartups.org/mcp/perkus), backed by [`Colorado-Startups/startup-credits`](https://github.com/Colorado-Startups/startup-credits). **Perkules** (`Perk` + `Hercules`) is the open-source engine any community or company can self-host for any topic.
+> **Colorado Startups note:** **Perkus** serves Colorado Startups' own public catalog at [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) and [`/mcp/perkus`](https://coloradostartups.org/mcp/perkus), backed by [`Colorado-Startups/perks`](https://github.com/Colorado-Startups/perks). **Perkules** (`Perk` + `Hercules`) is the open-source engine any community or company can self-host for any topic.
 
 ## Architecture
 
@@ -33,7 +33,7 @@ flowchart LR
 | Domain & redaction engine | [`worker/src/domain.ts`](worker/src/domain.ts) | Eligibility matcher (`yes`, `check`, `no`), card/overage/training trap detector, strict `/mcp` code redaction, HMAC-SHA256 sync | Apache-2.0 |
 | Dual-spec Remote `/mcp` | [`worker/src/mcp.ts`](worker/src/mcp.ts) | Streamable HTTP `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`) via `@colorado-startups/character-kit/worker`, 5 annotated read-only tools | Apache-2.0 |
 | Local Setup MCP & packager | [`mcp/setup-server.ts`](mcp/setup-server.ts) | Local stdio MCP for pure topic discovery plus 14+ AI Desktop config bundles via `@colorado-startups/character-kit/registry` blocking `.cn`/PRC, Bard, Meta AI, and private IPs | Apache-2.0 |
-| Free Linux Desktop (5 Labors) | [`desktop/src-tauri/`](desktop/src-tauri/Cargo.toml) | Thin Tauri 2 + Brand Navy UI guiding L0..L5 (850 XP, 3-Head Hydra Boss) into `.AppImage`, `.deb`, and Flatpak builds | Apache-2.0 |
+| Free Linux Desktop (5 Labors) | [`desktop/src-tauri/`](desktop/src-tauri/Cargo.toml) | Thin Tauri 2 + Brand Navy UI guiding L0..L5 (850 XP, 3-Head Hydra Boss) into `.AppImage` and `.deb` builds (Flatpak planned, Board #32 C2) | Apache-2.0 |
 | Brand Navy SSR UI | [`worker/src/html.ts`](worker/src/html.ts) | Zero-JS accessible Brand Navy (`#001970`) directory, Savings Vault HUD, `/favicon.ico`, and strict `script-src 'none'` CSP | Apache-2.0 |
 
 ## Live Reference Deployment Verification (`S5`)
