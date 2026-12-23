@@ -9,7 +9,7 @@ flowchart LR
   HUB --> EDGE["$0 Cardless Worker + D1 (Zero R2)"]
   EDGE --> MCP["Read-Only /mcp Endpoint"]
   EDGE --> WEB["HTML Catalog (/, /perks/<id>) + JSON (/api/perks, /api/match)"]
-  MCP --> AI["your favorite AI apps"]
+  MCP --> AI["AI Desktop Clients"]
 ```
 
 ## Wiki Map

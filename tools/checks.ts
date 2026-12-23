@@ -181,7 +181,7 @@ function runSelfTest(): void {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-  console.log("checks.ts --self-test passed (11 assertions).");
+  console.log("checks.ts --self-test passed (6 assertions).");
 }
 
 function main(): void {
