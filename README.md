@@ -31,7 +31,7 @@ flowchart LR
 | Declarative blueprint | [`blueprints/perkules.yaml`](blueprints/perkules.yaml) | Custom topic, community name, dynamic buckets & categories, member gating, topic-adaptive Savings Vault tiers | Apache-2.0 |
 | Cardless D1 schema | [`worker/migrations/`](worker/migrations/0001_init.sql) | Safe `0001..0003` migrations for perks, member claims, `hub_config`, and trap checks with zero R2 billing gate | Apache-2.0 |
 | Domain & redaction engine | [`worker/src/domain.ts`](worker/src/domain.ts) | Eligibility matcher (`yes`, `check`, `no`), card/overage/training trap detector, strict `/mcp` code redaction, HMAC-SHA256 sync | Apache-2.0 |
-| Dual-spec Remote `/mcp` | [`worker/src/mcp.ts`](worker/src/mcp.ts) | Streamable HTTP `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`) via `@colorado-startups/character-kit/worker`, 5 annotated read-only tools | Apache-2.0 |
+| Dual-spec Remote `/mcp` | [`worker/src/mcp.ts`](worker/src/mcp.ts) | remote `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`) via `@colorado-startups/character-kit/worker`, 5 annotated read-only tools | Apache-2.0 |
 | Local Setup MCP & packager | [`mcp/setup-server.ts`](mcp/setup-server.ts) | Local stdio MCP for pure topic discovery plus 14+ AI Desktop config bundles via `@colorado-startups/character-kit/registry` blocking `.cn`/PRC, Bard, Meta AI, and private IPs | Apache-2.0 |
 | Free Linux Desktop (5 Labors) | [`desktop/src-tauri/`](desktop/src-tauri/Cargo.toml) | Thin Tauri 2 + Brand Navy UI guiding L0..L5 (850 XP, 3-Head Hydra Boss) into `.AppImage` and `.deb` builds (Flatpak planned, Board #32 C2) | Apache-2.0 |
 | Brand Navy SSR UI | [`worker/src/html.ts`](worker/src/html.ts) | Zero-JS accessible Brand Navy (`#001970`) directory, Savings Vault HUD, `/favicon.ico`, and strict `script-src 'none'` CSP | Apache-2.0 |
@@ -65,7 +65,7 @@ npx wrangler secret put SYNC_WEBHOOK_SECRET
 npx wrangler deploy
 ```
 
-## Streamable HTTP `/mcp` & 14+ AI Desktops
+## remote `/mcp` & 14+ AI Desktops
 
 Point any of the 14+ AI Desktops backed by `@colorado-startups/character-kit/registry` (Claude, ChatGPT / Codex, Antigravity / Gemini, GitHub Copilot, Cursor, Goose, and more) at `https://<your-worker-domain>/mcp` (`io.github.Colorado-Startups/perkules`):
 

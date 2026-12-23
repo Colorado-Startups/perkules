@@ -15,7 +15,7 @@ flowchart LR
 | --- | --- | --- |
 | 1 | Never push directly to `main`, never force-push | Repository rules & review |
 | 2 | Run `npm run checks && npm run typecheck && npm test` before every push | `.github/workflows/ci.yml` |
-| 3 | Zero em dashes, zero en dashes, zero real email addresses, zero contact data, zero secrets | `tools/checks.ts` + `tools/secret_scan.sh` |
+| 3 | Plain, direct English (non-blocking); zero real email addresses, zero contact data, zero secrets | `tools/checks.ts` + `tools/secret_scan.sh` |
 | 4 | Shared `@colorado-startups/character-kit` is the only runtime dependency; strict TypeScript (`erasableSyntaxOnly: true`) | `package.json` + `tsconfig.json` |
 | 5 | Disclose **Perkules** and **Perkus** as open-source AI agent projects from Colorado Startups | Review |
 | 6 | Keep store pricing, Apple/Microsoft signing, private repo names and commercial terms out of this public repo | `tools/checks.ts` private terms |

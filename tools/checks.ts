@@ -30,8 +30,6 @@ const PRIVATE_NAMES = new Set(["accounts.registry.json", "keys.toml", "signins.t
 const PRIVATE_DIRS = new Set(["local", "submissions", "contacts"]);
 
 export const RULES: readonly CheckRule[] = [
-  { id: "em-dash", pattern: /\u2014/ },
-  { id: "en-dash", pattern: /\u2013/ },
   {
     id: "rating-term-check",
     pattern: /\b(v[o]t(e|es|ed|ing|er|ers)|b[a]ll[o]ts?)\b/i,
@@ -44,11 +42,6 @@ export const RULES: readonly CheckRule[] = [
   {
     id: "public-boundary-leak",
     pattern: /(\$9[9]\b|\bUSD\s+9[9]\b|\bperkules-p[r]o\b|\bperkus-p[r]o\b)/i,
-  },
-  {
-    id: "co-abbreviation-prose",
-    pattern: /\bCO\b/,
-    excludePaths: [/\.json$/i, /\.ts$/i, /\.yaml$/i, /\.yml$/i, /\.sh$/i],
   },
 ];
 
@@ -173,10 +166,7 @@ export function checkTree(root: string): Violation[] {
 
 function runSelfTest(): void {
   assert.equal(scanText("README.md", "Clean Colorado perks catalog.\n").length, 0);
-  assert.equal(scanText("README.md", `A${"\u2014"}B`).some((v) => v.rule === "em-dash"), true);
-  assert.equal(scanText("README.md", `A${"\u2013"}B`).some((v) => v.rule === "en-dash"), true);
   assert.equal(scanText("README.md", `Costs ${"$" + "9" + "9"}`).some((v) => v.rule === "public-boundary-leak"), true);
-  assert.equal(scanText("README.md", "Denver, CO").some((v) => v.rule === "co-abbreviation-prose"), true);
   assert.equal(scanText("README.md", "person" + "@" + "company.org").some((v) => v.rule === "email"), true);
   assert.equal(scanText("README.md", "a@example.org").length, 0);
   assert.equal(
@@ -186,12 +176,8 @@ function runSelfTest(): void {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "perkules-checks-"));
   try {
     fs.writeFileSync(path.join(dir, "bad.json"), "{broken");
-    fs.writeFileSync(path.join(dir, "run.sh"), `echo ${"\u2014"}\n`);
-    fs.writeFileSync(path.join(dir, "LICENSE"), `term ${"\u2014"} ok\n`);
     const found = checkTree(dir);
     assert.equal(found.some((v) => v.rule === "json"), true);
-    assert.equal(found.some((v) => v.file === "run.sh" && v.rule === "em-dash"), true);
-    assert.equal(found.some((v) => v.file === "LICENSE" && v.rule === "em-dash"), true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
