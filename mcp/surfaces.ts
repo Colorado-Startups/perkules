@@ -193,7 +193,7 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
         schema_version: 'v2.4',
         name_for_human: title,
         description_for_human:
-          'Perkules is an open-source topic-first perks hub and AI-powered Hero Agent verified from first-party sources.',
+          'Perkules: open-source perks hub and AI-powered Hero Agent verified from first-party sources.',
         namespace: serverName,
         runtimes: [
           {
