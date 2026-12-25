@@ -9,9 +9,9 @@
 | Wiki & Board | [Perkules Wiki](https://github.com/Colorado-Startups/perkules/wiki) · [Project #32](https://github.com/orgs/Colorado-Startups/projects/32) · [Issues](https://github.com/Colorado-Startups/perkules/issues) |
 | Colorado Perks Live | [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) · [Desktop App](https://coloradostartups.org/perkules-app/) |
 
-Open-source, topic-first perks hub and free Linux desktop installer running inside **three `$0` ecosystems**: `GitHub + Cloudflare Free Edge (Workers + D1, zero R2 card gate) + AI Desktop MCP`. Enter any custom topic, and your AI Desktop discovers first-party `https://` offers into validated GitHub PRs while Actions runs weekly freshness checks and HMAC-SHA256 D1 syncs.
+Open-source AI-powered **Hero Agent** (topic-first perks hub) and free Linux desktop installer running inside **three `$0` ecosystems**: `GitHub + Cloudflare Free Edge (Workers + D1, zero R2 card gate) + AI Desktop MCP`. Enter any custom topic, and your AI Desktop discovers first-party `https://` offers into validated GitHub PRs while Actions runs weekly freshness checks and HMAC-SHA256 D1 syncs.
 
-> **Colorado Startups note:** **Perkus** serves Colorado Startups' own public catalog at [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) and [`/mcp/perkus`](https://coloradostartups.org/mcp/perkus), backed by [`Colorado-Startups/perks`](https://github.com/Colorado-Startups/perks). **Perkules** (`Perk` + `Hercules`) is the open-source engine any community or company can self-host for any topic.
+> **Colorado Startups note:** **Perkus** serves Colorado Startups' own public catalog at [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) and [`/mcp/perkus`](https://coloradostartups.org/mcp/perkus), backed by [`Colorado-Startups/perks`](https://github.com/Colorado-Startups/perks). **Perkules** (`Perk` + `Hercules`) is the open-source AI-powered Hero Agent engine any community or company can self-host for any topic. Always verify public perk links, terms, and traps directly ([`Colorado-Startups/brand@v5.10.0`](https://github.com/Colorado-Startups/brand/releases/tag/v5.10.0), Decision 147).
 
 ## Architecture
 
