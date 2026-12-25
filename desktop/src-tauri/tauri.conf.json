@@ -29,7 +29,7 @@
     "publisher": "Colorado Startups",
     "copyright": "Copyright 2026 Colorado Startups, LTD.",
     "category": "Utility",
-    "shortDescription": "Open-source topic-first perks hub setup app paired with $0 Cloudflare Workers + D1 and dual-spec /mcp",
+    "shortDescription": "Perkules (AI-powered Hero Agent): perks hub setup app with $0 Cloudflare Workers + D1 and /mcp",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

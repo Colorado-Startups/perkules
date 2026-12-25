@@ -1,7 +1,7 @@
 [package]
 name = "perkules"
 version = "1.0.0"
-description = "Perkules open-source topic-first perks hub setup app for GitHub, $0 Cloudflare Workers + D1, and 13+ AI Desktops."
+description = "Perkules (open-source AI-powered Hero Agent): perks hub setup app for GitHub, $0 Cloudflare Workers + D1, and 13+ AI Desktops."
 authors = ["Colorado Startups"]
 license = "Apache-2.0"
 edition = "2024"

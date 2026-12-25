@@ -9,7 +9,7 @@ import { AI_SURFACE_IDS } from './surfaces.ts';
 export const REGISTRY_NAMESPACE = 'io.github.Colorado-Startups/perkules' as const;
 
 export const DISCLOSURE =
-  'Perkules is an open-source topic-first perks hub and AI agent run by its community maintainer on Cloudflare Free Edge with zero plaintext redemption codes exposed.' as const;
+  'Perkules is an open-source topic-first perks hub and AI-powered Hero Agent run by its community maintainer on Cloudflare Free Edge with zero plaintext redemption codes exposed.' as const;
 
 export const SUPPORTED_PROTOCOL_VERSIONS = DUAL_SPEC_PROTOCOL_VERSIONS;
 export type ProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];

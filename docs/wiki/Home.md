@@ -1,6 +1,6 @@
 # Perkules Wiki
 
-> Open-source (`Apache-2.0`) Perks Hub builder, 5-Labors setup wizard, and `$0` cardless Cloudflare Workers + D1 + `/mcp` engine.
+> Open-source (`Apache-2.0`) AI-powered **Hero Agent** (Perks Hub builder; [`Colorado-Startups/brand@v5.10.0`](https://github.com/Colorado-Startups/brand/releases/tag/v5.10.0), Decision 147), 5-Labors setup wizard, and `$0` cardless Cloudflare Workers + D1 + `/mcp` engine.
 
 ```mermaid
 flowchart LR
