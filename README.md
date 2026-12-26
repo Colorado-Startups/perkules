@@ -6,6 +6,7 @@
 | Surface | Link |
 | --- | --- |
 | Live Reference Edge | [perkules.coloradostartups.workers.dev](https://perkules.coloradostartups.workers.dev/) (`GET /`, `/mcp`, `/health`) |
+| Official MCP Registry | [io.github.Colorado-Startups/perkules](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Colorado-Startups/perkules) (`server.json` via OIDC) |
 | Wiki & Board | [Perkules Wiki](https://github.com/Colorado-Startups/perkules/wiki) · [Project #32](https://github.com/orgs/Colorado-Startups/projects/32) · [Issues](https://github.com/Colorado-Startups/perkules/issues) |
 | Colorado Perks Live | [`coloradostartups.org/perks/`](https://coloradostartups.org/perks/) · [Desktop App](https://coloradostartups.org/perkules-app/) |
 
@@ -71,3 +72,4 @@ Point any of the 14+ AI Desktops backed by `@colorado-startups/character-kit/reg
 
 - `GET /mcp`: Machine-readable server card with supported tools, buckets, and privacy policy.
 - `POST /mcp`: JSON-RPC 2.0 `server/discover`, `initialize`, `tools/list`, and `tools/call` (`list_perks`, `match_perks`, `check_perk_traps`, `get_savings_summary`, `compare_perks`).
+- Official MCP Registry: Listed at [`io.github.Colorado-Startups/perkules`](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Colorado-Startups/perkules). `.github/workflows/mcp-registry.yml` publishes `server.json` via GitHub OIDC (bump `server.json` `version` to publish updates; unchanged versions skip cleanly).

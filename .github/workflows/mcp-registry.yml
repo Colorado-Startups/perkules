@@ -1,0 +1,101 @@
+name: mcp-registry
+
+# ADVISORY. Lists the public Perkules MCP server in the official MCP Registry
+# (registry.modelcontextprotocol.io) from server.json at the repo root.
+# Check the listing after a run:
+#   curl "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Colorado-Startups/perkules"
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "server.json"
+
+permissions: {}
+
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: mcp-registry
+    runs-on: ubuntu-latest
+    environment: mcp-registry
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+
+      - name: Probe remote MCP endpoint
+        id: probe
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          code="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --max-time 15 \
+            -X POST \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-registry-probe","version":"1.0.0"}}}' \
+            https://perkules.coloradostartups.workers.dev/mcp || echo "000")"
+          echo "http_code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" != "200" ]; then
+            echo "::notice::Remote endpoint https://perkules.coloradostartups.workers.dev/mcp returned HTTP $code; skipping MCP Registry publish until it is live."
+          fi
+
+      # The Registry rejects a duplicate version with HTTP 400, so an unchanged version is a no-op.
+      - name: Skip a version the Registry already lists
+        id: existing
+        if: steps.probe.outputs.http_code == '200'
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="$(jq -r .name server.json)"
+          version="$(jq -r .version server.json)"
+          found="$(curl --fail --silent --show-error --max-time 15 --get \
+            --data-urlencode "search=$name" \
+            https://registry.modelcontextprotocol.io/v0/servers \
+            | jq -r --arg n "$name" --arg v "$version" '[.servers[].server | select(.name == $n and .version == $v)] | length')"
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+          if [ "$found" != "0" ]; then
+            echo "::notice::$name@$version is already in the MCP Registry; bump server.json version to publish changes."
+          fi
+
+      - name: Log in with GitHub OIDC
+        if: github.ref == 'refs/heads/main' && steps.probe.outputs.http_code == '200' && steps.existing.outputs.found == '0'
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish to the MCP Registry
+        if: github.ref == 'refs/heads/main' && steps.probe.outputs.http_code == '200' && steps.existing.outputs.found == '0'
+        run: ./mcp-publisher publish
