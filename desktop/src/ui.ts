@@ -182,6 +182,7 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
   setState: (next: QuestState) => void;
 } {
   let state = initial;
+  let deploying = false;
   const nativeFields: NativeFields = { ...DEFAULT_NATIVE_FIELDS };
   const setNativeOutput = (text: string): void => {
     const pre = root.querySelector<HTMLElement>('#native-bridge-output');
@@ -243,6 +244,9 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
           .then((accounts) => setNativeOutput(`Connected accounts: ${accounts.map((a) => `${a.name} (${a.id})`).join(', ')}`))
           .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
       } else if (action === 'native-deploy') {
+        if (deploying) return;
+        deploying = true;
+        if (btn instanceof HTMLButtonElement) btn.disabled = true;
         const accountId = readNativeInput('accountId');
         const scriptName = readNativeInput('scriptName', 'perkules');
         const dbName = readNativeInput('dbName');
@@ -251,8 +255,13 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
           scriptName,
           d1DatabaseName: dbName || null,
         })
-          .then((liveUrl) => setNativeOutput(`Deployed $0 Edge Worker + D1 at ${liveUrl}`))
-          .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
+          .then((liveUrl) => setNativeOutput(`Deployed $0 Edge Worker + D1 at ${liveUrl} (MCP: ${liveUrl}/mcp)`))
+          .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)))
+          .finally(() => {
+            deploying = false;
+            const currentBtn = root.querySelector<HTMLButtonElement>('[data-action="native-deploy"]');
+            if (currentBtn) currentBtn.disabled = false;
+          });
       } else if (action === 'native-bundle') {
         const mcpUrl = readNativeInput('mcpUrl', 'https://perkules.coloradostartups.workers.dev/mcp');
         void invokeTauri<Array<{ id: string; name: string; filename: string; content: string }>>('generate_ai_bundle_command', {
