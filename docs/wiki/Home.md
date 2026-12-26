@@ -27,5 +27,6 @@ flowchart LR
 | --- | --- | --- |
 | Live Worker + `/mcp` | HTTP `200`, zero code leaks | `https://perkules.coloradostartups.workers.dev/` |
 | Linux OSS Release | `desktop-v1.0.0` (`.AppImage` `90.3M`, `.deb` `7.2M`) | https://github.com/Colorado-Startups/perkules/releases/tag/desktop-v1.0.0 |
-| Mini-plans (`P1` -> `P2`) | C1 MCP Registry + directories -> C2 Flatpak -> C3 retire expired perks | https://github.com/orgs/Colorado-Startups/projects/32 |
+| Mini-plans (`P1` -> `P3`, `12` cards) | `P1`: `C1a` MCP Registry OIDC -> `PK-2a` Rust `tauri-plugin-character-kit v1.7.0` -> `PK-2b` `character-kit/game` UI -> `C3` auto-retire expired perks -> `PK-1a` Webseidon PQ `MEMBER_GATE_MODE` (`P2`: rate limit/`/health`, zero-JS SSR filters, `PK-1b`, optional GitHub wizard, `C2` Flatpak, Wave 2 3D rig; `P3`: `C1b`) | https://github.com/orgs/Colorado-Startups/projects/32 |
+| Open Bugs (off board) | `#33` (`P0` `worker_js_override`), `#34`/`#40` (`P1`), `#36`/`#37`/`#41` (`P2`), `#38`/`#39` (`P3`) | https://github.com/Colorado-Startups/perkules/issues |
 | Local Verification | `0` warnings / `0` leaks | `node tools/checks.ts && npx tsc --noEmit && npm test` |
