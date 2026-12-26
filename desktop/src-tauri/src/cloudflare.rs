@@ -1,6 +1,6 @@
 //! $0 Cloudflare Free Tier Worker + D1 deployer.
 //! Uses `d1` database binding and `keep_bindings: ["secret_text"]` so re-deploys preserve
-//! SYNC_WEBHOOK_SECRET and MEMBER_PASSCODE_HMAC_KEY. Never provisions R2 or paid plans.
+//! SYNC_WEBHOOK_SECRET (and any future member-auth secrets). Never provisions R2 or paid plans.
 
 use reqwest::Method;
 use serde::{Deserialize, Serialize};

@@ -24,14 +24,13 @@
     }
   ],
   // Cardless $0 Cloudflare Free Tier ready (Workers + D1 only; no R2 credit-card gate).
-  // Provision secrets via `wrangler secret put`:
+  // Provision active secrets via `wrangler secret put`:
   //   SYNC_WEBHOOK_SECRET
-  //   MEMBER_PASSCODE_HMAC_KEY
+  // Verified-member gating is currently disabled and reserved for Board #32 card PK-1a.
   "vars": {
     "COMMUNITY_NAME": "Community Perks Hub",
     "HUB_TOPIC": "",
     "SITE_URL": "https://perks.example.org",
-    "MEMBER_GATE_MODE": "email_domain",
-    "ALLOWED_MEMBER_DOMAINS": ""
+    "MEMBER_GATE_MODE": "disabled"
   }
 }

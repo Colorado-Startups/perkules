@@ -31,11 +31,10 @@ export interface WorkerEnv {
   COMMUNITY_NAME?: string;
   HUB_TOPIC?: string;
   SITE_URL?: string;
+  // Disabled in runtime; verified-member gating is reserved for Board #32 card PK-1a.
   MEMBER_GATE_MODE?: string;
-  ALLOWED_MEMBER_DOMAINS?: string;
   MCP_PROTOCOL_VERSION?: string;
   SYNC_WEBHOOK_SECRET?: string;
-  MEMBER_PASSCODE_HMAC_KEY?: string;
 }
 
 export interface UpsertPerkInput {
