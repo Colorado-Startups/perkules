@@ -80,7 +80,6 @@ async fn deploy_perkules_worker(
     account_id: String,
     script_name: String,
     d1_database_name: Option<String>,
-    worker_js_override: Option<String>,
 ) -> Result<String, String> {
     let clean_name = validate_script_name(&script_name).map_err(|e| format!("{e:?}"))?;
     let entry = keyring::Entry::new(KEYRING_SERVICE, CF_TOKEN_NAME)
@@ -88,16 +87,12 @@ async fn deploy_perkules_worker(
     let token = entry
         .get_password()
         .map_err(|_| String::from("Cloudflare session missing; sign in first"))?;
-    let worker_js = match worker_js_override {
-        Some(text) if !text.trim().is_empty() => text,
-        _ => {
-            let res_path = app
-                .path()
-                .resolve("worker.mjs", tauri::path::BaseDirectory::Resource)
-                .map_err(|e| format!("Bundled worker.mjs unavailable: {e}"))?;
-            std::fs::read_to_string(res_path).map_err(|e| format!("Failed reading worker.mjs: {e}"))?
-        }
-    };
+    let res_path = app
+        .path()
+        .resolve("worker.mjs", tauri::path::BaseDirectory::Resource)
+        .map_err(|e| format!("Bundled worker.mjs unavailable: {e}"))?;
+    let worker_js =
+        std::fs::read_to_string(res_path).map_err(|e| format!("Failed reading worker.mjs: {e}"))?;
     let http = reqwest::Client::new();
     let explicit_db = d1_database_name.as_deref().map(str::trim).filter(|s| !s.is_empty());
     let d1_id = match explicit_db {

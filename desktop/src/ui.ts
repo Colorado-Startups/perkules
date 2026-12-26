@@ -250,7 +250,6 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
           accountId,
           scriptName,
           d1DatabaseName: dbName || null,
-          workerJsOverride: null,
         })
           .then((liveUrl) => setNativeOutput(`Deployed $0 Edge Worker + D1 at ${liveUrl}`))
           .catch((err: unknown) => setNativeOutput(err instanceof Error ? err.message : String(err)));
