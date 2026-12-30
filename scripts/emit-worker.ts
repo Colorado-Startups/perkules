@@ -22,7 +22,7 @@ const KIT_WORKER_SUBMODULES = [
     id: 'kit_worker_url',
     base: CFG_EDGE_ROOT,
     file: 'url.js',
-    exports: ['assertSafeHttpsUrl', 'stripTrailingSlashes'],
+    exports: ['assertSafeHttpsUrl', 'requireSafeText', 'stripTrailingSlashes'],
   },
   {
     id: 'kit_worker_headers',
