@@ -17,7 +17,7 @@ flowchart LR
 | 2 | Run `npm run checks && npm run typecheck && npm test` before every push | `.github/workflows/ci.yml` |
 | 3 | Plain, direct English (non-blocking); zero real email addresses, zero contact data, zero secrets | `tools/checks.ts` + `tools/secret_scan.sh` |
 | 4 | Shared `@colorado-startups/character-kit` is the only runtime dependency; strict TypeScript (`erasableSyntaxOnly: true`) | `package.json` + `tsconfig.json` |
-| 5 | Disclose **Perkules** and **Perkus** as open-source AI-powered Hero Agents from Colorado Startups ([`Colorado-Startups/brand@v5.10.0`](https://github.com/Colorado-Startups/brand/releases/tag/v5.10.0), Decision 147) | Review |
+| 5 | Disclose **Perkules** and **Perkus** as open-source AI-powered Hero Agents from Colorado Startups ([`Colorado-Startups/brand@v6.1.0`](https://github.com/Colorado-Startups/brand/releases/tag/v6.1.0), Decisions 147 and 151 to 154; [`61797e5`](https://github.com/Colorado-Startups/brand/commit/61797e565d68f7ef5d9a32f456411a9963139d07), Decisions 155 and 156; docs head [`f52e518`](https://github.com/Colorado-Startups/brand/commit/f52e51812b95cf82a4bac42d84e92ac3d1a900e5)) | Review |
 | 6 | Keep store pricing, Apple/Microsoft signing, private repo names and commercial terms out of this public repo | `tools/checks.ts` private terms |
 | 7 | Never expose member redemption codes in SSR, `/api/perks` or `/mcp` | `worker/test/worker.test.ts` |
 | 8 | Sign off every commit (`git commit -s`) | `.github/dco.yml` |
