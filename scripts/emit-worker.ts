@@ -218,7 +218,9 @@ export async function emitWorker(options: { outPath?: string } = {}): Promise<st
   const aacClientsJson = (await readFile(path.join(AAC_ROOT, 'registry', 'ai-clients.json'), 'utf8')).trim();
   const aacOAuthJson = (await readFile(path.join(AAC_ROOT, 'registry', 'oauth-providers.json'), 'utf8')).trim();
   const aacRaw = (await readFile(path.join(AAC_ROOT, 'registry', 'index.mjs'), 'utf8')).replace(/\r\n/g, '\n');
-  const aacExports = [...aacRaw.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_$]+)/gm)].map((m) => m[1]);
+  const aacExports = [...aacRaw.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_$]+)/gm)]
+    .map((m) => m[1])
+    .filter((name): name is string => Boolean(name));
   const aacBody = rewriteModuleBody(
     aacRaw
       .replace(/import\s+aiClientsData\s+from\s+['"]\.\/ai-clients\.json['"][^;\n]*;?/, () => `const aiClientsData = ${aacClientsJson};`)
