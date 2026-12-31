@@ -3,7 +3,7 @@
   "name": "io.github.Colorado-Startups/perkules",
   "title": "Perkules: Community & Topic Perks Hub",
   "description": "Perkules (AI-powered Hero Agent): open-source perks hub MCP for verified perks and traps.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "repository": {
     "url": "https://github.com/Colorado-Startups/perkules",
     "source": "github"
@@ -11,7 +11,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://perkules.coloradostartups.workers.dev/mcp"
+      "url": "https://coloradostartups.org/mcp/perkules"
     }
   ]
 }
