@@ -114,19 +114,20 @@ test('AI Desktop packager emits valid registry-backed configs, stdio/M365/Gemini
     endpointUrl: 'https://perks.example.org/mcp?a=1&b=2',
     serverName: 'perkules',
   });
+  const cont = packages.find((p) => p.id === 'continue')!;
+  assert.equal(cont.format, 'yaml');
+  assert.equal(cont.filename, 'continue.yaml');
+  assert.match(cont.content, /^mcpServers:\n  - name: "perkules"\n    type: streamable-http\n/);
+
   for (const pkg of queryPackages) {
     assert.ok(pkg.content.includes('https://perks.example.org/mcp?a=1&b=2'));
-    if (pkg.id === 'continue') {
-      assert.match(pkg.content, /^mcpServers:\n  - name: "perkules"\n    type: streamable-http\n/);
-    } else if (pkg.format === 'json' || pkg.format === 'portal') {
+    if (pkg.format === 'json' || pkg.format === 'portal') {
       assert.doesNotThrow(() => JSON.parse(pkg.content));
     }
   }
 
   for (const pkg of packages) {
-    if (pkg.id === 'continue') {
-      assert.match(pkg.content, /^mcpServers:\n  - name: "perkules"\n    type: streamable-http\n/);
-    } else if (pkg.format === 'json' || pkg.format === 'portal') {
+    if (pkg.format === 'json' || pkg.format === 'portal') {
       assert.doesNotThrow(() => JSON.parse(pkg.content));
     }
   }

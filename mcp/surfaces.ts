@@ -238,7 +238,8 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
     };
   }
 
-  const ext = client.configFormat === 'toml' ? 'toml' : client.configFormat === 'yaml' ? 'yaml' : 'json';
+  const format = client.remoteConfigKind.endsWith('Yaml') ? 'yaml' : client.configFormat;
+  const ext = format === 'toml' ? 'toml' : format === 'yaml' ? 'yaml' : 'json';
   const claudeConfigPath = '~/Library/Application Support/Claude/claude_desktop_config.json';
 
   if (options.stdioPackage && recipe.stdioConfig) {
@@ -247,7 +248,7 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
       label: client.name,
       transport: 'stdio',
       configPath: normalizedSurface === 'claude' ? claudeConfigPath : client.configPath,
-      format: client.configFormat,
+      format,
       filename: `${client.id}.${ext}`,
       content: `${recipe.stdioConfig}\n`,
     };
@@ -303,7 +304,7 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
     label: client.name,
     transport: client.transports.includes('streamable-http') ? 'streamable-http' : 'stdio',
     configPath: client.configPath,
-    format: client.configFormat,
+    format,
     filename: `${client.id}.${ext}`,
     content: `${recipe.remoteConfig.replaceAll(PLACEHOLDER_MCP_URL, () => endpointUrl)}\n`,
   };
