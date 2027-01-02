@@ -60,12 +60,42 @@ test('AI Desktop packager emits valid registry-backed configs, stdio/M365/Gemini
   assert.equal(m365.format, 'json');
   const m365Json = JSON.parse(m365.content) as {
     schema_version: string;
-    runtimes: Array<{ type: string; auth: { type: string }; spec: { url: string } }>;
+    runtimes: Array<{ type: string; auth: { type: string; reference_id?: string; client_secret?: string }; spec: { url: string } }>;
   };
   assert.equal(m365Json.schema_version, 'v2.4');
   assert.equal(m365Json.runtimes[0]?.type, 'RemoteMCPServer');
   assert.equal(m365Json.runtimes[0]?.auth.type, 'None');
   assert.equal(m365Json.runtimes[0]?.spec.url, 'https://perks.example.org/mcp');
+
+  const m365Default = buildSurfaceConfig('m365-copilot');
+  const m365DefaultJson = JSON.parse(m365Default.content) as {
+    runtimes: Array<{ auth: { type: string; reference_id?: string; client_secret?: string }; spec: { url: string } }>;
+  };
+  assert.equal(m365DefaultJson.runtimes[0]?.spec.url, 'https://coloradostartups.org/mcp/perkules');
+  assert.equal(m365DefaultJson.runtimes[0]?.auth.type, 'OAuthPluginVault');
+  assert.equal(m365DefaultJson.runtimes[0]?.auth.reference_id, 'colorado-startups-oauth');
+  assert.equal(m365DefaultJson.runtimes[0]?.auth.client_secret, undefined);
+
+  const m365CustomRef = buildSurfaceConfig('m365-copilot', {
+    endpointUrl: 'https://perks.example.org/mcp',
+    m365AuthType: 'OAuthPluginVault',
+    m365OAuthReferenceId: 'vault-ref-custom',
+  });
+  const m365CustomRefJson = JSON.parse(m365CustomRef.content) as {
+    runtimes: Array<{ auth: { type: string; reference_id?: string; client_secret?: string } }>;
+  };
+  assert.equal(m365CustomRefJson.runtimes[0]?.auth.type, 'OAuthPluginVault');
+  assert.equal(m365CustomRefJson.runtimes[0]?.auth.reference_id, 'vault-ref-custom');
+  assert.equal(m365CustomRefJson.runtimes[0]?.auth.client_secret, undefined);
+
+  const m365OverrideNone = buildSurfaceConfig('m365-copilot', {
+    endpointUrl: 'https://coloradostartups.org/mcp/perkules',
+    m365AuthType: 'None',
+  });
+  const m365OverrideNoneJson = JSON.parse(m365OverrideNone.content) as {
+    runtimes: Array<{ auth: { type: string } }>;
+  };
+  assert.equal(m365OverrideNoneJson.runtimes[0]?.auth.type, 'None');
 
   const gemini = packages.find((p) => p.id === 'gemini')!;
   assert.equal(gemini.configPath, '~/.gemini/settings.json');
