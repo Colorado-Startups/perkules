@@ -62,22 +62,61 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          code="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+          ENDPOINT="https://coloradostartups.org/mcp/perkules"
+          headers_file="$(mktemp)"
+          body_file="$(mktemp)"
+          card_file="$(mktemp)"
+          trap 'rm -f "$headers_file" "$body_file" "$card_file"' EXIT
+          code="$(curl --silent --show-error --dump-header "$headers_file" --output "$body_file" --write-out '%{http_code}' \
             --max-time 15 \
             -X POST \
             -H 'Content-Type: application/json' \
             -H 'Accept: application/json, text/event-stream' \
             -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-registry-probe","version":"1.0.0"}}}' \
-            https://perkules.coloradostartups.workers.dev/mcp || echo "000")"
-          echo "http_code=$code" >> "$GITHUB_OUTPUT"
-          if [ "$code" != "200" ]; then
-            echo "::notice::Remote endpoint https://perkules.coloradostartups.workers.dev/mcp returned HTTP $code; skipping MCP Registry publish until it is live."
+            "$ENDPOINT" || echo "000")"
+          card_code="$(curl --silent --show-error --output "$card_file" --write-out '%{http_code}' --max-time 15 "$ENDPOINT/server-card" || echo "000")"
+          if python3 - "$code" "$headers_file" "$body_file" "$card_code" "$card_file" <<'PYEOF'
+          import json, sys
+          code, hpath, bpath, ccode, cpath = sys.argv[1:6]
+          headers = open(hpath, encoding="utf-8", errors="replace").read().lower()
+          body = open(bpath, encoding="utf-8", errors="replace").read()
+          def has_info(obj):
+              return isinstance(obj, dict) and isinstance(obj.get("result"), dict) and "serverInfo" in obj["result"]
+          post_ok = False
+          if code == "401":
+              post_ok = "www-authenticate:" in headers and "bearer" in headers and "resource_metadata=" in headers
+          elif code == "200":
+              try:
+                  post_ok = has_info(json.loads(body))
+              except ValueError:
+                  for line in body.splitlines():
+                      if line.startswith("data:"):
+                          try:
+                              if has_info(json.loads(line[5:].strip())):
+                                  post_ok = True
+                                  break
+                          except ValueError:
+                              pass
+          card_ok = False
+          if ccode == "200":
+              try:
+                  card = json.loads(open(cpath, encoding="utf-8", errors="replace").read())
+                  card_ok = isinstance(card, dict) and isinstance(card.get("name"), str) and bool(card["name"].strip())
+              except ValueError:
+                  pass
+          sys.exit(0 if (post_ok and card_ok) else 1)
+          PYEOF
+          then
+            echo "live=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "live=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Remote endpoint $ENDPOINT returned POST HTTP $code / server-card HTTP $card_code; skipping MCP Registry publish until it is live."
           fi
 
       # The Registry rejects a duplicate version with HTTP 400, so an unchanged version is a no-op.
       - name: Skip a version the Registry already lists
         id: existing
-        if: steps.probe.outputs.http_code == '200'
+        if: steps.probe.outputs.live == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -93,9 +132,9 @@ jobs:
           fi
 
       - name: Log in with GitHub OIDC
-        if: github.ref == 'refs/heads/main' && steps.probe.outputs.http_code == '200' && steps.existing.outputs.found == '0'
+        if: github.ref == 'refs/heads/main' && steps.probe.outputs.live == 'true' && steps.existing.outputs.found == '0'
         run: ./mcp-publisher login github-oidc
 
       - name: Publish to the MCP Registry
-        if: github.ref == 'refs/heads/main' && steps.probe.outputs.http_code == '200' && steps.existing.outputs.found == '0'
+        if: github.ref == 'refs/heads/main' && steps.probe.outputs.live == 'true' && steps.existing.outputs.found == '0'
         run: ./mcp-publisher publish

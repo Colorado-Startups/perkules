@@ -11,7 +11,7 @@ import {
   type ClientConfigFormat,
 } from '@colorado-startups/character-kit/registry';
 
-export const DEFAULT_MCP_URL = 'https://perkules.coloradostartups.workers.dev/mcp' as const;
+export const DEFAULT_MCP_URL = 'https://coloradostartups.org/mcp/perkules' as const;
 
 const PLACEHOLDER_MCP_URL = 'https://mcp.invalid/mcp-placeholder' as const;
 

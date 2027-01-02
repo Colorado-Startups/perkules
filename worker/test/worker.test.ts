@@ -523,12 +523,12 @@ test('S3a hardening: reserved sanitized headers, safe host fallback, -32022 nego
   const evilCard = await handleRequest(new Request('https://evil.cn/mcp'), env);
   assert.equal(evilCard.status, 200);
   const evilCardJson = (await evilCard.json()) as { mcp_endpoint: string };
-  assert.equal(evilCardJson.mcp_endpoint, 'https://perkules.coloradostartups.workers.dev/mcp');
+  assert.equal(evilCardJson.mcp_endpoint, 'https://coloradostartups.org/mcp/perkules');
 
   const evilLoopbackCard = await handleRequest(new Request('https://127.0.0.1/mcp'), env);
   assert.equal(evilLoopbackCard.status, 200);
   const evilLoopbackCardJson = (await evilLoopbackCard.json()) as { mcp_endpoint: string };
-  assert.equal(evilLoopbackCardJson.mcp_endpoint, 'https://perkules.coloradostartups.workers.dev/mcp');
+  assert.equal(evilLoopbackCardJson.mcp_endpoint, 'https://coloradostartups.org/mcp/perkules');
 
   const bypassDiscover = await handleRequest(
     new Request('https://perks.example.org/mcp', {
