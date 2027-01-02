@@ -38,6 +38,28 @@ export interface SurfaceBuildOptions {
   readonly stdioPackage?: string;
   readonly stdioCommand?: string;
   readonly stdioArgs?: readonly string[];
+  readonly m365AuthType?: 'None' | 'OAuthPluginVault';
+  readonly m365OAuthReferenceId?: string;
+}
+
+const DEFAULT_M365_OAUTH_REFERENCE_ID = 'colorado-startups-oauth';
+
+export function isColoradostartupsOAuthEndpoint(endpointUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(endpointUrl.trim());
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.replace(/\.+$/, '').toLowerCase();
+  if (host.endsWith('.workers.dev')) return false;
+  return (
+    host === 'coloradostartups.org' ||
+    host.endsWith('.coloradostartups.org') ||
+    host === 'photonmountain.co' ||
+    host === 'thermamesa.co'
+  );
 }
 
 export const BLOCKED_PRC_DOMAINS: readonly string[] = Object.freeze([
@@ -182,6 +204,16 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
   }
 
   if (normalizedSurface === 'm365-copilot') {
+    const authType =
+      options.m365AuthType ??
+      (isColoradostartupsOAuthEndpoint(endpointUrl) ? 'OAuthPluginVault' : 'None');
+    const auth =
+      authType === 'OAuthPluginVault'
+        ? {
+            type: 'OAuthPluginVault',
+            reference_id: options.m365OAuthReferenceId?.trim() || DEFAULT_M365_OAUTH_REFERENCE_ID,
+          }
+        : { type: 'None' };
     return {
       id: client.id,
       label: client.name,
@@ -198,7 +230,7 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
         runtimes: [
           {
             type: 'RemoteMCPServer',
-            auth: { type: 'None' },
+            auth,
             spec: { url: endpointUrl },
           },
         ],
