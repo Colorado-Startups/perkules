@@ -6,15 +6,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { stripTypeScriptTypes } from 'node:module';
+import { createRequire, stripTypeScriptTypes } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { AI_CLIENTS } from '@colorado-startups/character-kit/registry';
 
 const ROOT = path.dirname(path.dirname(path.resolve(fileURLToPath(import.meta.url))));
 
 const KIT_ROOT = path.join(ROOT, 'node_modules', '@colorado-startups', 'character-kit');
-const AAC_ROOT = path.join(ROOT, 'node_modules', '@colorado-startups', 'ai-application-connectors');
+const kitRequire = createRequire(path.join(KIT_ROOT, 'package.json'));
+const AAC_ROOT = path.dirname(
+  path.dirname(kitRequire.resolve('@colorado-startups/ai-application-connectors/registry/ai-clients.json')),
+);
 const CFG_EDGE_ROOT = path.join(ROOT, 'node_modules', '@colorado-startups', 'cloudflare-free-tier-guard', 'dist', 'packages', 'edge');
 
 const KIT_WORKER_SUBMODULES = [
@@ -275,9 +279,10 @@ export async function runSelfTest(): Promise<void> {
     };
     const res = await mod.default.fetch(new Request('https://perkules.coloradostartups.workers.dev/mcp'), fakeEnv);
     assert.equal(res.status, 200);
-    const json = (await res.json()) as { service: string };
+    const json = (await res.json()) as { service: string; allowed_ai_clients: string[] };
     assert.equal(json.service, 'perkules');
-    console.log('emit-worker.ts --self-test passed (3 assertions).');
+    assert.deepEqual(json.allowed_ai_clients, AI_CLIENTS.map((c) => c.name));
+    console.log('emit-worker.ts --self-test passed (4 assertions).');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
