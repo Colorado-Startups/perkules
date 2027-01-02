@@ -8,14 +8,14 @@ fn bundle_covers_all_thirteen_ai_desktops_and_blocks_disallowed_hosts() {
     assert!(validate_mcp_url("https://meta.ai/mcp").is_err());
     assert!(validate_mcp_url("https://198.18.0.1/mcp").is_err());
     assert!(validate_mcp_url("https://224.0.0.1/mcp").is_err());
-    let bundle = build_client_bundle("https://perkules.coloradostartups.workers.dev/mcp", "perkules")
+    let bundle = build_client_bundle("https://coloradostartups.org/mcp/perkules", "perkules")
         .expect("bundle ok");
     assert_eq!(bundle.len(), 13);
     for snippet in &bundle {
         assert!(
             snippet
                 .content
-                .contains("https://perkules.coloradostartups.workers.dev/mcp"),
+                .contains("https://coloradostartups.org/mcp/perkules"),
             "client {} must point to remote MCP URL",
             snippet.id
         );

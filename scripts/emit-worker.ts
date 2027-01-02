@@ -273,7 +273,7 @@ export async function runSelfTest(): Promise<void> {
         },
       },
     };
-    const res = await mod.default.fetch(new Request('https://perkules.coloradostartups.workers.dev/mcp'), fakeEnv);
+    const res = await mod.default.fetch(new Request('https://coloradostartups.org/mcp/perkules'), fakeEnv);
     assert.equal(res.status, 200);
     const json = (await res.json()) as { service: string };
     assert.equal(json.service, 'perkules');

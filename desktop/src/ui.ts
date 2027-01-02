@@ -39,7 +39,7 @@ const DEFAULT_NATIVE_FIELDS: NativeFields = {
   accountId: '',
   scriptName: 'perkules',
   dbName: '',
-  mcpUrl: 'https://perkules.coloradostartups.workers.dev/mcp',
+  mcpUrl: 'https://coloradostartups.org/mcp/perkules',
 };
 
 export function renderDesktopHtml(state: QuestState, nativeFields: NativeFields = DEFAULT_NATIVE_FIELDS): string {
@@ -263,7 +263,7 @@ export function mountPerkulesDesktop(root: HTMLElement, initial: QuestState = cr
             if (currentBtn) currentBtn.disabled = false;
           });
       } else if (action === 'native-bundle') {
-        const mcpUrl = readNativeInput('mcpUrl', 'https://perkules.coloradostartups.workers.dev/mcp');
+        const mcpUrl = readNativeInput('mcpUrl', 'https://coloradostartups.org/mcp/perkules');
         void invokeTauri<Array<{ id: string; name: string; filename: string; content: string }>>('generate_ai_bundle_command', {
           mcpUrl,
           slug: state.draft.slug,
